@@ -290,3 +290,30 @@ assert(dl.IsRunning() and kind==2 and pin~=655)
 cmd("locate")
 assert(not pin and not a.reported)
 print("Passed active pin consent, camera, restoration, combat, external handoff and inactive pin tests")
+
+-- Field report: a stable camera estimate away from RFC's recorded path.
+local C=51200/3
+local function atRFC(u,v)
+ n,w,z,instance=C-v,C-u,0,389
+end
+atRFC(16854,17360)
+cmd("rfc")
+local leg=a.nearestLeg(a.points,16854,17360)
+assert(leg.index==43 and math.abs(leg.dist-42.664)<.01)
+assert(a.joining and a.joinHint:find("42–43") and not a.guide.visible)
+assert(a.joinRoute(16854,17360,1.3):find("43 yd"))
+atRFC(16811,17360)
+a.tick()
+assert(not a.joining and a.index==44 and a.guide.visible)
+cmd("back")
+assert(not a.joining)
+cmd("rejoin")
+assert(a.index==44 and not a.joining)
+atRFC(16854,17360)
+cmd("rejoin")
+cmd("next")
+assert(not a.joining and not a.joinHint)
+local sample={{x=-20,y=-20},{x=20,y=20},{x=-20,y=20},{x=20,y=-20}}
+assert(a.nearestLeg(sample,C,C).gap==0)
+assert(not a.reported)
+print("Passed RFC field coordinates, route rejoin, manual controls and crossings")

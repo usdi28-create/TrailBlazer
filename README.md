@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 4](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha4.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 5](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha5.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. Only offline tests have run.
 
@@ -30,12 +30,17 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb atlas ragefire` | Preview the first matching entry. Select the correct wing manually in shared instances. |
 | `/tb segment` | Cycle the recorded paths for this instance. Select Follow to start. |
 | `/tb boss 1` | Inspect a boss location or the closest recorded checkpoint on this segment. This can be on another level. |
+| `/tb rejoin` | Find the nearest stretch of the selected walk using your current position. |
 | `/tb follow` | Toggle guidance on the selected path while in the matching instance. |
 | `/tb next`, `/tb back` | Step through checkpoints. Next skips the current outdoor stop when the atlas is closed. |
 | `/tb reverse` | Reverse the selected segment. It may not lead to an exit. |
 | `/tb stop` | Clear navigation and the outdoor queue. |
 
 Click near a route vertex to select it. Right-click the diagram to reverse direction. Turquoise marks the active segment and clay marks other segments. The north-up atlas draws available room textures from the client. Ragefire includes labeled bosses and portraits when supported. Its coordinate readout uses diagram yards. Boss numbers identify markers, not a required kill order.
+
+## Joining a run in progress
+
+When following a newly selected walk, TrailBlazer compares your position with the recorded segments. Orange marks the nearest stretch while you are too far away to join. The distance is horizontal. There may be lava, a wall or another floor in between. Approach along visible walkable terrain. Guidance starts when distance plus reported uncertainty is at most 14 yards and the match is unambiguous. Crossings may require clicking a checkpoint. Back, Next and manual selections take priority. After joining, use `/tb rejoin` to search again if you get separated from the route.
 
 ## Coverage and limitations
 

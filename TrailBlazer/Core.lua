@@ -80,7 +80,8 @@ function a.probe()
  local x,y
  if not (issecretvalue and issecretvalue(p)) and p then x,y=a.read(p.GetXY,p) end
  local source=id and a.data.map==id and select(4,a.unit("player",id))
- print("TrailBlazer • atlas source: "..(source or "none"))
+ print("TrailBlazer • native coordinates: "..(source or "none"))
+ if a.joinHint then print("TrailBlazer • "..a.joinHint) end
  local stats=a.DungeonLocator._stats()
  print(("TrailBlazer • locator %s • readings %d • solves %d • rejects %d"):format(
   a.DungeonLocator.IsRunning() and "on" or "off",stats.reads,stats.solves,stats.rejected))
@@ -99,6 +100,53 @@ function a.walk(d,branch)
  end
  if #points>1 then return points end
 end
+-- Compare projected distances along the selected walk. Adjacent edges
+-- share a corner, but a second pass through a crossing can be much later.
+function a.nearestLeg(points,u,v)
+ local x,y=C-v,C-u
+ local best,distances=nil,{}
+ for i=2,#points do
+  local p,q=points[i-1],points[i]
+  local dx,dy=q.x-p.x,q.y-p.y
+  local len=dx*dx+dy*dy
+  if len>0 then
+   local t=math.max(0,math.min(1,((x-p.x)*dx+(y-p.y)*dy)/len))
+   local rx,ry=p.x+t*dx,p.y+t*dy
+   local dist=math.sqrt((x-rx)^2+(y-ry)^2)
+   distances[i]=dist
+   if not best or dist<best.dist then
+    best={index=i,dist=dist,u=C-ry,v=C-rx,gap=math.huge}
+   end
+  end
+ end
+ if best then
+  for i,d in pairs(distances) do
+   if math.abs(i-best.index)>1 then best.gap=math.min(best.gap,d-best.dist) end
+  end
+ end
+ return best
+end
+function a.joinRoute(u,v,sigma)
+ local first=a.points[1]
+ if (C-v-first.x)^2+(C-u-first.y)^2<81 then
+  a.endJoin()
+  return
+ end
+ local leg=a.nearestLeg(a.points,u,v)
+ if not leg then return "Select a checkpoint" end
+ local i=leg.index
+ if leg.dist+(sigma or 0)>14 then
+  a.showJoin(leg)
+  return ("Path %d–%d • %.0f yd away"):format(i-1,i,leg.dist)
+ end
+ if leg.gap<math.max(4,2*(sigma or 0)) then
+  a.showJoin(nil)
+  return "Paths overlap • click a checkpoint"
+ end
+ a.index=i
+ a.endJoin()
+ a.refresh()
+end
 function a.follow(points,u,v,index)
  local p={x=C-v,y=C-u}
  local function distance(i)
@@ -115,7 +163,7 @@ function a.follow(points,u,v,index)
  local t=math.max(0,math.min(1,((p.x-prev.x)*dx+(p.y-prev.y)*dy)/math.max(1,dx*dx+dy*dy)))
  local rx,ry=prev.x+t*dx,prev.y+t*dy
  local off=math.sqrt((p.x-rx)^2+(p.y-ry)^2)
- if off>35 then return index,nil,"Off route • select a nearby checkpoint" end
+ if off>35 then return index,nil,"Off route • "..a.alias.." rejoin" end
  local yards=dist
  for i=index+1,#points do
   local b,c=points[i-1],points[i]

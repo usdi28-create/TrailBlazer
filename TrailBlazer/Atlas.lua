@@ -166,7 +166,7 @@ board:SetScript("OnMouseDown",function(_,button)
  else
   for i,b in ipairs(a.data.bosses) do consider(i,b[2],b[3]) end
  end
- if index then a.index=index a.refresh() a.tick() end
+ if index then a.endJoin() a.index=index a.refresh() a.tick() end
 end)
 local function place(t,u,v)
  if not u then t:Hide() return end
@@ -176,10 +176,24 @@ local function place(t,u,v)
  t:SetPoint("CENTER",board,"CENTER",x,y)
  t:Show()
 end
+local joinPin=pin({1,.48,.14},12)
+function a.showJoin(leg)
+ place(joinPin,leg and leg.u,leg and leg.v)
+ if leg then cursor:Hide() else a.joinHint=nil end
+end
+function a.endJoin()
+ a.joining,a.joinHint=false,nil
+ a.showJoin(nil)
+end
+function a.startJoin()
+ a.endJoin()
+ a.joining=a.points~=nil
+end
 function a.updatePins(id,u,v,sigma)
  locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
  if not win:IsShown() then return end
  for _,t in ipairs(pins) do t:Hide() end
+ if not u then a.showJoin(nil) end
  if id~=a.data.map or InCombatLockdown() then return end
  local raid=IsInRaid()
  for i=1,(raid and 40 or 4) do
@@ -248,6 +262,7 @@ function a.refresh()
  if p then
   local u,v=51200/3-p.y,51200/3-p.x
   place(cursor,u,v)
+  if a.joining and a.following then cursor:Hide() end
   local near,dist="",math.huge
   for _,b in ipairs(d.bosses) do
    local r=(b[2]-u)^2+(b[3]-v)^2
@@ -268,6 +283,7 @@ function a.select(name,branch)
  a.selected,a.data,a.branch,a.index=name,a.DUNGEON_MAPS[name],branch or 1,1
  a.reversed=false
  a.points=a.walk(a.data,a.branch)
+ a.startJoin()
  a.following=false
  for i,n in ipairs(a.names) do if n==name then offset=math.min(i-1,#a.names-12) break end end
  a.refresh()

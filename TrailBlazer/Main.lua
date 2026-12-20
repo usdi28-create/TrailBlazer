@@ -6,10 +6,13 @@ local function stop()
  a.release()
  a.db.queue={}
  a.following=false
+ a.showJoin(nil)
+ a.refresh()
  a.hideNavigation()
  a.hud:Hide()
 end
 local function progress(delta)
+ a.endJoin()
  local n=a.points and #a.points or #a.data.bosses
  a.index=math.max(1,math.min(n,a.index+delta))
  a.refresh()
@@ -66,11 +69,16 @@ local function tick()
   a.target:SetText(a.selected)
   if gu and a.points then
    local index
-   index,route,mode=a.follow(a.points,gu,gv,a.index)
+   if a.joining then mode=a.joinRoute(gu,gv,sigma) end
+   a.joinHint=mode
+   if mode then
+    index=a.index
+    a.compactStatus(mode)
+   else index,route,mode=a.follow(a.points,gu,gv,a.index) end
    if sigma then mode=mode:gsub("Live","Estimated") end
    if index~=a.index then a.index=index a.refresh() end
-  else mode=status end
-  if a.points then mode=mode.." • "..a.index.."/"..#a.points end
+  else a.showJoin(nil) mode=status end
+  if a.points and not a.joining then mode=mode.." • "..a.index.."/"..#a.points end
  elseif id or IsInInstance() then
   a.target:SetText("Outdoor navigation")
   mode="Paused in instance"
@@ -142,11 +150,18 @@ function a.command(msg)
   if not a.win:IsShown() and not a.following and cmd=="next" and a.db.queue[1] then
    table.remove(a.db.queue,1) a.hideNavigation()
   else progress(cmd=="next" and 1 or -1) end
+ elseif cmd=="rejoin" then
+  if not a.points or a.instance()~=a.data.map then say("Select a route in this instance first.") return end
+  a.startJoin()
+  a.following=true
+  a.open()
+  return
  elseif cmd=="reverse" or cmd=="exit" then
   if not a.points then say("Select a route segment first.") return end
   if cmd=="reverse" or not a.reversed then
    local points={}
    for i=#a.points,1,-1 do points[#points+1]=a.points[i] end
+   a.endJoin()
    a.index=#points-a.index+1
    a.points=points
    a.reversed=not a.reversed
@@ -160,6 +175,7 @@ function a.command(msg)
   local b=i and a.data.bosses[i]
   if not b then say("Use a boss number shown on the atlas.") return end
   if a.points then
+   a.endJoin()
    local best=math.huge
    for j,p in ipairs(a.points) do
     local dist=(51200/3-p.y-b[2])^2+(51200/3-p.x-b[3])^2
@@ -176,6 +192,7 @@ function a.command(msg)
   if not a.points then say("Boss locations only. Use Back and Next.") return end
   if a.instance()~=a.data.map then say("Enter the selected instance to follow this route.") return end
   a.following=not a.following
+  if not a.following then a.showJoin(nil) a.refresh() end
   say(a.following and "Following segment" or "Segment paused")
  elseif cmd=="atlas" or cmd=="dungeon" or cmd=="raid" then
   a.compact=false
