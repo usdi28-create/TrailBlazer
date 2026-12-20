@@ -36,7 +36,8 @@ local SOLVE_EVERY = 0.4 -- s between two solves
 -- the readings of the last MOVE_WINDOW count (about 5 yards behind at running speed) and the miss may be larger
 local MOVE_WINDOW = 0.7
 local MAX_RMS_MOVING = 12
-local SOLVE_EVERY_MOVING = 0.25
+local SOLVE_EVERY_MOVING = 0.095
+local turning,searchAt,pendingView=false,0,nil
 -- 6.17.0-beta18 (user 15.12.2026 "klar"): markers at the screen's edge count too, through OUR OWN edge rule (Data/DungeonEdge.lua, fitted
 -- by tools/dungeon-maps/edge_rule.py only from our measurement in Orgrimmar; DESIGN.md "Dungeon position: our own edge rule").
 -- EDGE_MIN edge readings (with fewer than MIN_READ on the screen) are enough for a solve; such solves run every SOLVE_EVERY_EDGE s
@@ -442,15 +443,48 @@ local function cost(q, v) return sumsq(cbuf, residuals(gobs, q, v, cbuf)) end
 local lastEdge = { epoch = -1, n = 0 }
 local function solve(now, v)
   wipe(obs)
-  local nOn, nEdge = 0, 0
+  local nOn, nEdge, totalAge = 0, 0, 0
   local hw, hh = v.w / 2 - EDGE_INSET, v.h / 2 - EDGE_INSET
   for _, a in ipairs(anchors) do
     local r = a.r
     if r and r.t >= still then
       if not r.clamped then
-        obs[#obs + 1] = { a.x, a.y, a.z, r.x, r.y }; nOn = nOn + 1
+        totalAge=totalAge+now-r.t
+        obs[#obs + 1] = { a.x, a.y, a.z, r.x, r.y, reading=r }; nOn = nOn + 1
       elseif FLT.DUNGEON_EDGE and not moving then -- at the edge: its angle in the normalised square (DL.EdgeAngle); not while walking
         obs[#obs + 1] = { a.x, a.y, a.z, r.x, r.y, atan2((r.y - v.h / 2) / hh, (r.x - v.w / 2) / hw) }; nEdge = nEdge + 1
+      end
+    end
+  end
+  -- Flight nodes are observed sequentially. Align readings to their mean
+  -- time using each marker's recent screen velocity before fitting the camera.
+  if (moving or turning) and nOn>=MIN_READ then
+    local reference=now-totalAge/nOn
+    local rates={}
+    for _,o in ipairs(obs) do
+      local r=o.reading
+      if r and r.prev and r.prev>=still and now-r.prev<.65 and r.t>r.prev then
+        local ratio=(reference-r.t)/(r.t-r.prev)
+        local x,y=(r.x-r.px)*ratio,(r.y-r.py)*ratio
+        local rate=(math.atan((r.x-v.w/2)/v.f)-math.atan((r.px-v.w/2)/v.f))/(r.t-r.prev)
+        if math.abs(rate)<1 then rates[#rates+1]=rate end
+        if math.abs(ratio)<=1 and x*x+y*y<=900 then
+          o[4],o[5],o.aligned=r.x+x,r.y+y,true
+        end
+      end
+    end
+    -- Newly visible markers lack a previous reading. Use the median
+    -- angular drift of repeated markers only during a coherent pan.
+    if #rates>=3 then
+      table.sort(rates)
+      local rate=rates[math.ceil(#rates/2)]
+      if math.abs(rate)>.012 then
+        for _,o in ipairs(obs) do
+          if not o.aligned and o.reading then
+            local angle=math.atan((o[4]-v.w/2)/v.f)+rate*(reference-o.reading.t)
+            o[4]=v.w/2+v.f*math.tan(angle)
+          end
+        end
       end
     end
   end
@@ -490,6 +524,9 @@ local function solve(now, v)
   -- no camera yet, or it turned / moved so far that the last one does not fit: the turn and tilt that fit best from the map's
   -- middle (36 x 4 tries of the cost alone), then the best three refined
   if not best or best[2] > maxRms then
+    -- Bound the expensive full yaw/pitch search even in fast sampling mode.
+    if now<searchAt then stats.why="reacquiring"; return end
+    searchAt=now+.32
     wipe(gobs)
     local step = math.max(1, math.floor(#obs / 16 + 0.99))
     for i = 1, #obs, step do gobs[#gobs + 1] = obs[i] end
@@ -537,25 +574,26 @@ local function solve(now, v)
   roomAt(x, y, z)
   lastEdge.ok = true
   stats.why = "ok"
-  if onFix then pcall(onFix, DL.C - y, DL.C - x, z, sigma) end
+  local lag=moving and totalAge/math.max(1,nOn) or 0
+  if onFix then onFix(DL.C-y,DL.C-x,z,sigma,lag) end
 end
 
 -- which marker next: one seen ON the screen lately (oldest reading first), every PROBE_EVERY-th one not read for the longest time
 -- (a turned camera finds the ones now in front)
 local PROBE_EVERY = 4
 local nSwitch = 0
-local function nextIndex()
+local function nextIndex(now)
   nSwitch = nSwitch + 1
   -- too few seen on the screen since the camera stood still: look for more first (6.17.0-beta15, 48 flight masters per map)
   local seen = 0
   for _, a in ipairs(anchors) do local r = a.r; if r and not r.clamped and r.t >= still then seen = seen + 1 end end
-  local probe = (not moving and seen < MIN_READ + 2) or nSwitch % PROBE_EVERY == 0
+  local probe = (seen < MIN_READ and (not cam or now-fix.t>1.5)) or nSwitch % PROBE_EVERY == 0
   local pick, pickT
   for i, a in ipairs(anchors) do
     if i ~= current then
       local r = a.r
       local t = a.attempt or -1
-      if (probe or not r or not r.clamped) and (not pickT or t < pickT) then pick, pickT = i, t end
+      if (probe or (r and not r.clamped and r.t>=now-1.5)) and (not pickT or t < pickT) then pick, pickT = i, t end
     end
   end
   return pick or (current % #anchors) + 1
@@ -593,7 +631,14 @@ function DL._stats() return stats end -- tests
 function DL.Steep() return running and clampRun > #(anchors or {}) and (not fix or GetTime() - fix.t > 5) end
 
 local function step(now)
-  if IsMouselooking and IsMouselooking() then still = now; moveEpoch = moveEpoch + 1 end -- turning the camera with the mouse
+  local look=IsMouselooking and IsMouselooking() or false
+  if look~=turning then
+    turning=look
+    still=now
+    moveEpoch=moveEpoch+1
+  end
+  -- Retain enough recent bearings for a solve while the mouse is held.
+  if turning then still=math.max(still,now-.45) end
   if moving and still < now - MOVE_WINDOW then still = now - MOVE_WINDOW end -- walking: only the last readings
   switchedFrames = switchedFrames + 1
   if now - switchedAt < SETTLE or switchedFrames < SETTLE_FRAMES then
@@ -612,11 +657,19 @@ local function step(now)
     -- the same flight master somewhere else on the screen than its last reading: the camera moved since then
     if not moving and r and r.t >= still and (math.abs(r.x - x) > MOVED or math.abs(r.y - y) > MOVED) then still = now; moveEpoch = moveEpoch + 1 end
     if not r then r = {}; a.r = r end
+    r.prev,r.px,r.py=not r.clamped and r.t or nil,r.x,r.y
     r.x, r.y, r.t, r.clamped = x, y, now, clamped
-    if now - solvedAt >= (moving and SOLVE_EVERY_MOVING or SOLVE_EVERY) then solvedAt = now; solve(now, v) end
+    pendingView=v
+  end
+  local fast=moving or turning or not fix or now-fix.t>.6
+  local interval=fast and SOLVE_EVERY_MOVING or SOLVE_EVERY
+  if pendingView and now-solvedAt>=interval then
+    solvedAt=now
+    solve(now,pendingView)
+    pendingView=nil
   end
   if now - still > KEEP_STILL then still = now - KEEP_STILL end
-  switchTo(nextIndex(), now)
+  switchTo(nextIndex(now), now)
 end
 
 
@@ -681,6 +734,7 @@ local function start(id,cb,centerU,centerV,mode,resume)
   still, solvedAt, current = now, 0, 1
   lastEdge.epoch, DL.edgeSolvedAt = -1, nil
   room.lo, room.hi = nil, nil
+  searchAt,turning,pendingView,nSwitch=0,false,nil,0
   DL.startedAt = now
   switchTo(1, now)
   if SuperTrackedFrame and SuperTrackedFrame.GetAlpha and SuperTrackedFrame.SetAlpha and owns(saved) then

@@ -1,8 +1,25 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 9](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha9.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 10](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha10.zip) · [Routing research](RESEARCH.md)
 
-Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. Only offline tests have run.
+Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. This build has been tested offline. In-game accuracy is unverified.
+
+## Precision tracking
+
+Locate prioritizes visible flight nodes while moving or turning. It aligns sequential readings in time before estimating camera position. A constant-velocity Kalman filter estimates movement along each map axis and corrects the prediction when a new measurement arrives. The overlay can redraw the marker up to 60 times per second. Camera measurements arrive less often. Use `/tb probe` for the first fix time, accepted fixes per second, current observation age, estimated uncertainty and rejected spikes.
+
+Only fresh, consistent measurements can advance checkpoints. The marker can move independently during brief gaps. Prediction stays within atlas bounds and stops at known room image coverage limits when starting on a tile. Tiles do not establish walkability. The addon cannot distinguish every wall, floor, or lava edge. It never forces a location onto the route.
+
+### Offline replay on Alpha 10
+
+The test projects simulated flight nodes from a known camera at 50 frames per second. It moves east at seven yards per second, turns south with a camera pan and small screen measurement noise, then stops. The first estimate took 0.84 seconds. These results describe one simulated route. Uncertainty shown in the game is a model estimate and can exceed the measured replay error.
+
+| Test phase | Median horizontal error | Peak horizontal error |
+| --- | ---: | ---: |
+| Straight after first second | 0.01 yd | 2.41 yd |
+| Turning and continuing south | 0.44 yd | 4.06 yd |
+
+A maximum error of 0.5 yards is not guaranteed. Poor geometry, rapid turns, low frame rates or missing readings can produce larger errors and gaps. Combat still pauses tracking.
 
 ## Opening TrailBlazer
 
@@ -14,7 +31,7 @@ Left-click the minimap button for the current instance map or the outdoor atlas.
 
 1. In Orgrimmar use `/tb rfc`. The entrance approach is approximate. The outdoor grid cannot model the city's overlapping passages. Enter the portal yourself.
 2. Inside, the map opens automatically. The turquoise arrow points in your facing direction or the estimated camera direction. A diamond means heading is unavailable. If position is unavailable, click **Locate**. This runs `/tb locate pin` and can temporarily borrow an existing map pin. It cycles WoW’s shared navigation target through flight nodes and dims the marker. Use **Release** to stop and restore the previous pin when still owned. Another selection takes priority. A quest requires explicit `/tb locate borrow`. Avoid running other dungeon locators simultaneously.
-3. Stand still with the camera angled toward the horizon for several seconds. A gold center indicates an estimate and a sand center indicates live coordinates. Two consistent readings with reported uncertainty at most eight yards can advance checkpoints. The marker predicts up to half a second of movement. During a gap, the faded marker marks the last measured position for up to five seconds. Checkpoints pause until fresh, consistent readings return. Red means manual navigation. A gold chevron points along the route at the checkpoint, white the entrance and blue visible group positions.
+3. Stand still with the camera angled toward the horizon for several seconds. A gold center indicates an estimate and a sand center indicates live coordinates. Two consistent readings with reported uncertainty at most eight yards can advance checkpoints. The marker predicts motion for up to 1.2 seconds, depending on uncertainty. During longer gaps, the faded marker holds the last estimate and disappears five seconds after the last measurement. Checkpoints pause until fresh, consistent readings return. Red means manual navigation. A gold chevron points along the route at the checkpoint, white the entrance and blue visible group positions.
 4. If startup fails or you reach the first turn, use `/tb probe`. Check that the marker matches the room. Use Back or Next or click a checkpoint if needed. Close the atlas or use **Release** to stop sampling. Combat pauses sampling and releases the tracker. With the same atlas open, Locate tries once after combat if the tracker is still idle or the same borrowed pin or quest remains selected. Progress stays at the current checkpoint until fresh readings arrive. Changing targets, closing the atlas or leaving the instance cancels recovery. Use `/tb locate off` even during combat to cancel.
 5. Use **Overlay** for the compact view. Drag its top bar to reposition it. The arrow appears after joining the path. **Player** means straight up is character forward. **Camera** means straight up is the estimated camera view. **North up** matches the atlas when neither heading is available. A faded **Last** arrow freezes the previous direction for up to two seconds from the last fix. Wait for fresh guidance before turning. A rotating minimap needs player facing to draw a line.
 

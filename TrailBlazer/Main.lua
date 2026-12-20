@@ -73,7 +73,8 @@ local function tick()
  local status
  if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
  elseif id~=a.data.map then status="Preview • select the current instance or wing"
- elseif age then status=("|cffffdc62Last known • %.1f s ago • reacquiring|r"):format(age)
+ elseif source=="Predicting" then status=("|cffffdc62Predicting • %.1f s gap • uncertainty %.1f yd|r"):format(age,sigma)
+ elseif age then status=("|cffffdc62Last estimate • %.1f s gap • reacquiring|r"):format(age)
  elseif sigma then status=("|cffffdc62Estimated • %.0f, %.0f • uncertainty %.1f yd|r"):format(u,v,sigma)
  elseif u then status=("|cff89ff60Live • %s • %.0f, %.0f|r"):format(source,u,v)
  elseif a.DungeonLocator.IsRunning() then
@@ -288,9 +289,26 @@ f:SetScript("OnEvent",function(_,event)
  end
  a.tick()
 end)
+local renderElapsed=0
+local function render()
+ local x,y,_,_,_,sigma,age=a.estimate()
+ a.renderPlayer(x,y,sigma,age)
+end
 f:SetScript("OnUpdate",function(_,dt)
+ if not a.db then return end
  elapsed=elapsed+dt
- if elapsed<.15 or not a.db then return end
+ local tracking=a.DungeonLocator.IsRunning()
+ if tracking and a.win:IsShown() and not InCombatLockdown() then
+  renderElapsed=renderElapsed+dt
+  if renderElapsed>=1/60 then
+   renderElapsed=renderElapsed%(1/60)
+   if not pcall(render) then
+    a.release()
+    a.DungeonLocator.reason="Marker rendering failed"
+   end
+  end
+ end
+ if elapsed<(tracking and .1 or .15) then return end
  elapsed=0
  if a.win:IsShown() or a.hud:IsShown() or a.following or a.db.queue[1] then a.tick() end
 end)

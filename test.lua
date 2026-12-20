@@ -198,8 +198,8 @@ assert(not a.reported and a.arrowMode=="Camera")
 now=now+.8
 a.tick()
 assert(a.index==2 and a.guide.visible and a.arrowMode=="Last • Camera" and not lines[1].visible)
-assert(a.playerMarker.visible and a.playerMarker.alpha==.55 and a.playerMarker.north>.99)
-assert(a.status.text:find("Last known") and not select(4,a.position(389)))
+assert(a.playerMarker.visible and a.playerMarker.alpha<1 and a.playerMarker.north>.99)
+assert((a.status.text:find("Last estimate") or a.status.text:find("Predicting")) and not select(4,a.position(389)))
 now=now+1.3
 a.tick()
 assert(a.position(389) and not a.guide.visible and a.index==2)
@@ -474,3 +474,109 @@ combat=true
 a.tick()
 assert(not player.visible and not a.reported)
 print("Passed player headings, camera fallback, stale marker, expiry, checkpoint direction and combat cleanup")
+
+-- Deterministic filter replay with known truth. Check the effect of render
+-- frequency independently of the measurement frequency and solver.
+local motion=a.motion
+local function replay(fps)
+ local state={}
+ local total,worst,count=0,0,0
+ for i=0,6*fps do
+  local t=i/fps
+  if i%(fps/10)==0 then
+   local j=t*10
+   motion.sample(state,7*t+.22*math.sin(j*1.9),.18*math.cos(j*2.7),t,.4,7,0)
+  end
+  local u,v=motion.predict(state,t,7)
+  if t>=1 then
+   local err=math.sqrt((u-t*7)^2+v*v)
+   total,worst,count=total+err,math.max(worst,err),count+1
+  end
+ end
+ print(("Synthetic straight %d fps mean %.3f peak %.3f yd"):format(fps,total/count,worst))
+ assert(worst<.5)
+ return state
+end
+local slow,fast=replay(30),replay(120)
+assert(slow.x==fast.x and slow.dx==fast.dx)
+assert(not motion.sample(fast,200,200,6.1,.3,7,0))
+assert(fast.t==6 and fast.outliers==1)
+assert(motion.sample(fast,200.1,200,6.2,.3,7,0) and fast.x==200.1 and not fast.stable)
+local testmap=-1
+a.rooms[testmap]={{0,0,0,10,10,0}}
+local clipped={map=testmap}
+for i=0,6 do motion.sample(clipped,i*.7,0,i*.1,.3,7,0) end
+assert(motion.predict(clipped,1.5,7)<=5)
+a.rooms[testmap]=nil
+print("Passed frame independence, spike rejection, calibration reset and room limits")
+
+-- Replay actual camera bearings while walking east toward the first RFC turn.
+combat=false
+n,w,z=nil,nil,nil
+kind,pin=2,nil
+local movement
+for _,frame in ipairs(frames) do
+ if frame.scripts.OnEvent and frame~=f and frame~=worker then movement=frame end
+end
+assert(movement)
+cmd("locate pin")
+movement.scripts.OnEvent(movement,"PLAYER_STARTED_MOVING")
+local initial,first,errors=now,nil,{}
+local origin=a.points[1].y
+for i=1,300 do
+ camera[2]=origin-7*(i*.02)
+ cycle()
+ f.scripts.OnUpdate(f,.02)
+ local u,v=a.position(389)
+ if u then
+  first=first or now-initial
+  if i>50 then errors[#errors+1]=math.sqrt((u+camera[2]-C)^2+(v+camera[1]-C)^2) end
+ end
+end
+print("Moving replay",first,#errors,a.motionReport(),dl._stats().why)
+if #errors>0 then
+ table.sort(errors)
+ print("Moving camera median / peak",errors[math.ceil(#errors/2)],errors[#errors])
+end
+assert(dl.IsRunning() and not a.reported)
+assert(first and first<1.5 and #errors>=230 and errors[math.ceil(#errors/2)]<.5)
+local before=dl._stats().solves
+function IsMouselooking() return true end
+local center=marker.GetCenter
+local seq=0
+function marker:GetCenter()
+ local x,y=center(self)
+ if x then
+  seq=seq+1
+  return x+.1*math.sin(seq),y+.1*math.cos(seq)
+ end
+end
+local turnErrors={}
+local prior=camera[1]
+for i=1,250 do
+ camera[1]=prior-7*(i*.02)
+ camera[4]=math.min(.18,i*.001)
+ cycle()
+ f.scripts.OnUpdate(f,.02)
+ local u,v=a.position(389)
+ if u then turnErrors[#turnErrors+1]=math.sqrt((u+camera[2]-C)^2+(v+camera[1]-C)^2) end
+end
+table.sort(turnErrors)
+print("Corner replay",#turnErrors,dl._stats().solves-before,turnErrors[math.ceil(#turnErrors/2)],turnErrors[#turnErrors],a.motionReport())
+assert(dl._stats().solves>before and dl.IsRunning() and not a.reported)
+assert(#turnErrors>=230 and turnErrors[math.ceil(#turnErrors/2)]<1 and turnErrors[#turnErrors]<6)
+local checkpoint=a.index
+local unseen=marker.GetCenter
+marker.GetCenter=noop
+for i=1,75 do cycle() f.scripts.OnUpdate(f,.02) end
+assert(a.index==checkpoint and not select(4,a.position(389)))
+marker.GetCenter=unseen
+IsMouselooking=nil
+marker.GetCenter=center
+movement.scripts.OnEvent(movement,"PLAYER_STOPPED_MOVING")
+function GetUnitSpeed() return 0 end
+for i=1,250 do cycle() end
+local ux,vy=a.position(389)
+print("Stop replay",ux and ux+camera[2]-C,vy and vy+camera[1]-C)
+assert(ux and math.abs(ux+camera[2]-C)<.5 and math.abs(vy+camera[1]-C)<.5)
+cmd("locate off")

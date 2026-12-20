@@ -104,6 +104,7 @@ function a.probe()
  local source=id and a.data.map==id and select(4,a.unit("player",id))
  print("TrailBlazer • native coordinates: "..(source or "none"))
  if a.joinHint then print("TrailBlazer • "..a.joinHint) end
+ if a.DungeonLocator.IsRunning() then print("TrailBlazer • "..a.motionReport()) end
  local stats=a.DungeonLocator._stats()
  print(("TrailBlazer • locator %s • readings %d • solves %d • rejects %d"):format(
   a.DungeonLocator.IsRunning() and "on" or a.DungeonLocator.Paused() and "combat pause" or "off",stats.reads,stats.solves,stats.rejected))

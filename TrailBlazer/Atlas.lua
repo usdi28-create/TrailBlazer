@@ -274,14 +274,17 @@ function a.updatePins(id,u,v,sigma,age)
    end
   end
  end
- if not u then player:orient(0,0) return end
+ a.renderPlayer(u,v,sigma,age)
+end
+function a.renderPlayer(u,v,sigma,age)
+ if not u then player:Hide() player:orient(0,0) return end
  if not age then
   local yaw=a.read(GetPlayerFacing)
   if not a.number(yaw) then yaw=a.DungeonLocator.CameraYaw() end
   if a.number(yaw) then player:orient(-math.sin(yaw),math.cos(yaw))
   else player:orient(0,0) end
  end
- player:SetAlpha(age and .55 or 1)
+ player:SetAlpha(age and math.max(.25,.8-.25*age) or 1)
  player:estimate(sigma~=nil)
  place(player,u,v)
 end
