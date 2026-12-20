@@ -78,6 +78,7 @@ local function publish()
   conflicts=dl.conflicts or 0,fixes=info.fixes,
   floor=a.floorID or 0,bosses=0,goal=a.goal or 0,joining=a.joining and 1 or 0,
   reversed=a.reversed and 1 or 0,position=a.hasPosition and not InCombatLockdown() and 1 or 0,
+  arrowOnly=a.arrowOnly and 1 or 0,automatic=a.automatic and 1 or 0,
   compact=a.compact and 1 or 0,launcher=a.launcher and 1 or 0,
   fresh=fresh and 1 or 0,still=station and math.floor(t-station.t) or 0,
   moving=a.number(speed) and speed>0 and 1 or 0,seconds=math.floor(elapsed),

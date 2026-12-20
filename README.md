@@ -1,8 +1,15 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 12](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha12.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 13](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha13.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. This build has been tested offline. In-game accuracy is unverified.
+
+## Automatic location and arrow-only navigation
+
+- Enter a supported instance. TrailBlazer uses native coordinates first. When they are unavailable, it waits briefly for a stable tracker and starts Locate automatically. Choose the wing if a shared instance cannot be identified. This works only on maps with the required data.
+- Automatic sampling can temporarily borrow a stable map pin. It waits when navigation is busy and yields to a changed target. Tracked quests require explicit `/tb locate borrow`. **Release** or `/tb locate off` pauses automatic sampling for this visit. Click **Locate** or use `/tb auto on` to resume. `/tb auto off` disables automatic sampling for this character across visits. Native positioning remains available.
+- Drag the turquoise lower-right grip on the compact overlay to resize it. Right-click the grip to reset to 100%. The compact size is saved separately from the full atlas per character.
+- While following a route, click the compact **X** or use `/tb arrow` to keep just the arrow and distance. The minimap line and extra controls are hidden. Sampling continues, including normal combat recovery. If the arrow has no reliable direction, a status replaces it. Drag to move or right-click to reopen the map. The minimap button also reopens it. Use `/tb stop` to end guidance and release tracking.
 
 ## Navigation field guide
 
@@ -12,11 +19,11 @@ Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the gam
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-## Alpha 12 • Optional CheckThat suite
+## Alpha 13 • Optional CheckThat suite
 
-Install Alpha 12 first. CheckThat 1.5.0 is optional for navigation. Pick one plan, since importing a different plan changes the default for TrailBlazer.
+Install Alpha 13 first. CheckThat 1.5.0 is optional for navigation. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
-- [Full suite • 41 steps in 11 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
+- [Full suite • 44 steps in 12 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
 - [Ragefire core only • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Ragefire-CheckThat.txt)
 
 1. Finish or export any open run. Copy the complete string from your chosen link into `/ct import`.
@@ -27,6 +34,7 @@ Install Alpha 12 first. CheckThat 1.5.0 is optional for navigation. Pick one pla
 | Section | What to check |
 | --- | --- |
 | Ragefire core | Collector, entry, acquisition, turns, combat pause and resume, pin release and outdoor atlas return |
+| Resizable map and arrow only | Resize, close the overlay and restore the map without losing progress |
 | Position and camera | Camera pan, zoom extremes, walking, running, jumping and entrance offset |
 | Route recovery and bosses | Leaving and rejoining the route, reversing, selecting and defeating Oggleflint |
 | Recovery and addon compatibility | Changing tracked targets, natural death and return, re-entry and reload or reconnect |
@@ -42,7 +50,7 @@ Only an active TrailBlazer test receives measurements. No character names or map
 - Load includes accumulated locator seconds, current and lowest sampled game FPS, cached addon memory in KB and its change from baseline, and tracker conflicts. FPS is game-wide. Memory can be stale. Missing measurements use -1. The addon does not force memory scans.
 - Solver records accepted motion fits, camera calibration samples, solves and rejects. Zero motion fits alone does not establish a fault.
 
-The known outdoor atlas issue remains a regression test. Alpha 12 adds instrumentation and tests. Live results are still needed. To regenerate both plans and verify scoring and exports, set `CHECK` to the installed CheckThat directory and run `lua5.1 tests/checkthat.lua` in this repository.
+The known outdoor atlas issue remains a regression test. Alpha 13 adds automatic location and overlay controls. Live results are still needed. To regenerate both plans and verify scoring and exports, set `CHECK` to the installed CheckThat directory and run `lua5.1 tests/checkthat.lua` in this repository.
 
 ## Precision tracking
 
@@ -70,9 +78,9 @@ Left-click the minimap button for the current instance map or the outdoor atlas.
 ## First field test · Ragefire Chasm
 
 1. In Orgrimmar use `/tb rfc`. The entrance approach is approximate. The outdoor grid cannot model the city's overlapping passages. Enter the portal yourself.
-2. Inside, the map opens automatically. The turquoise arrow points in your facing direction or the estimated camera direction. A diamond means heading is unavailable. If position is unavailable, click **Locate**. This runs `/tb locate pin` and can temporarily borrow an existing map pin. It cycles WoW’s shared navigation target through flight nodes and dims the marker. Use **Release** to stop and restore the previous pin when still owned. Another selection takes priority. A quest requires explicit `/tb locate borrow`. Avoid running other dungeon locators simultaneously.
+2. Inside, the map opens automatically. The turquoise arrow points in your facing direction or the estimated camera direction. A diamond means heading is unavailable. When native coordinates are unavailable, automatic positioning can temporarily borrow an existing map pin. Wait for the first fix before using manual controls. It cycles WoW’s shared navigation target through flight nodes and dims the marker. Use **Release** to stop and restore the previous pin when still owned. Another selection takes priority. A quest requires explicit `/tb locate borrow`. Avoid running other dungeon locators simultaneously.
 3. Stand still with the camera angled toward the horizon for several seconds. A gold center indicates an estimate and a sand center indicates live coordinates. Two consistent readings with reported uncertainty at most eight yards can advance checkpoints. The marker predicts motion for up to 1.2 seconds, depending on uncertainty. During longer gaps, the faded marker holds the last estimate and disappears five seconds after the last measurement. Checkpoints pause until fresh, consistent readings return. Red means manual navigation. A gold chevron points along the route at the checkpoint, white the entrance and blue visible group positions.
-4. If startup fails or you reach the first turn, use `/tb probe`. Check that the marker matches the room. Use Back or Next or click a checkpoint if needed. Close the atlas or use **Release** to stop sampling. Combat pauses sampling and releases the tracker. With the same atlas open, Locate tries once after combat if the tracker is still idle or the same borrowed pin or quest remains selected. Progress stays at the current checkpoint until fresh readings arrive. Changing targets, closing the atlas or leaving the instance cancels recovery. Use `/tb locate off` even during combat to cancel.
+4. If startup fails or you reach the first turn, use `/tb probe`. Check that the marker matches the room. Use Back or Next or click a checkpoint if needed. Use **Release** to stop sampling. Combat pauses sampling and releases the tracker. With the map open or arrow-only mode active, Locate tries once after combat if the tracker is still idle or the same borrowed pin or quest remains selected. Progress stays at the current checkpoint until fresh readings arrive. Changing targets, closing the full atlas or leaving the instance cancels recovery. Use `/tb locate off` even during combat to cancel.
 5. Use **Overlay** for the compact view. Drag its top bar to reposition it. The arrow appears after joining the path. **Player** means straight up is character forward. **Camera** means straight up is the estimated camera view. **North up** matches the atlas when neither heading is available. A faded **Last** arrow freezes the previous direction for up to two seconds from the last fix. Wait for fresh guidance before turning. A rotating minimap needs player facing to draw a line.
 
 If the arrow stays blank, use `/tb probe` to check the arrow mode. If separated from the path, the locator searches again automatically. Guidance stays off while too far from the path, at unresolved crossings, in combat and at the end of a segment.
@@ -89,10 +97,10 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb go 45 62` | Replace the queue with a destination in the current outdoor zone. |
 | `/tb add 48.2 65` | Append a stop. The queue and minimap preference are saved per character. |
 | `/tb locate` | Toggle positioning without borrowing a pin. The Locate button uses pin mode. |
-| `/tb overlay` | Toggle the compact view. |
+| `/tb overlay` | Open the compact overlay or switch between map views. |
 | `/tb locate off` | Stop sampling and cancel any post-combat restart. |
-| `/tb locate pin` | Temporarily borrow the selected map pin. Use Release or close the atlas to stop. |
-| `/tb scale 85` | Set atlas size from 40 to 160 percent, limited by screen size. |
+| `/tb locate pin` | Temporarily borrow the selected map pin. Use Release to stop sampling. |
+| `/tb scale 85` | Set current map size from 40 to 160 percent, limited by screen size. |
 | `/tb opacity 70` | Set atlas opacity from 40 to 100 percent. |
 | `/tb line` | Toggle the minimap line. |
 | `/tb atlas ragefire` | Preview the first matching entry. Select the correct wing manually in shared instances. |

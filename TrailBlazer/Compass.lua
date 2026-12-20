@@ -129,6 +129,6 @@ function addon.point(east,north,yards,route,held)
  addon.arrowMode=reference
  guide:SetAlpha(held and .55 or 1)
  drawArrow(east,north,yards,heading or 0)
- if addon.db.line and not held then drawMap(east,north,yards,facing,route) else hideMap() end
+ if not addon.arrowOnly and addon.db.line and not held then drawMap(east,north,yards,facing,route) else hideMap() end
  return reference,heading or 0
 end

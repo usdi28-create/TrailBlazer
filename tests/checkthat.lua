@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 12 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 13 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -42,8 +42,8 @@ step("close","Close atlas","Click X.","The atlas disappears.")
 visible(false)
 step("entry","Automatic entry","Enter Ragefire Chasm without opening the atlas manually.","The compact map opens on Ragefire Chasm.")
 event("zone",389) snap("instance",389) snap("compact",1) snap("following",1) visible(true)
-step("locate","Acquire position","Click Locate. Stand still near the entrance until the checks turn green. Skip locator checks if native coordinates are live.","The marker appears near the entrance.")
-snap("fresh",1) snap("fixes",2,"ge") capture("timing","quality")
+step("locate","Acquire position","Do not click Locate. Stand still near the entrance until the checks turn green. Skip locator checks if native coordinates are live.","The marker appears near the entrance.")
+snap("automatic",1) snap("fresh",1) snap("fixes",2,"ge") capture("timing","quality")
 step("turn","First turn","Follow the route around the first bend. Keep walking for 15 seconds.","The marker follows you. Check the labeled heading mode and arrow.")
 snap("arrow","off","ne") snap("point",1,"gt") snap("fresh",1) capture("timing","solver","load")
 step("combat","Combat recovery","Finish a normal fight with Locate running. Keep the map and target unchanged.","Tracking pauses and resumes with fresh readings and correct progress.")
@@ -52,8 +52,16 @@ step("release","Release tracking","Click Release. Leave the map open.","The borr
 snap("locator",0) snap("paused",0) visible(true)
 exit("exit")
 
+group("overlay","Resizable map and arrow only")
+step("resize","Resize compact map","Inside a supported dungeon with guidance active, drag the lower-right grip.","The map and markers resize together without changing the route.")
+event("resized") snap("compact",1) visible(true)
+step("arrowonly","Close overlay","With the arrow pointing along your route, click the compact X. Walk a short distance.","Only the direction and distance remain. Check that the arrow responds to turns.")
+visible(false) snap("arrowOnly",1) snap("arrow","off","ne") snap("position",1)
+step("restore","Restore overlay","Right-click the arrow.","The map opens at your chosen size with route progress intact.")
+visible(true) snap("arrowOnly",0) snap("compact",1) snap("following",1)
+
 group("precision","Position and camera • Ragefire")
-step("stationary","Stationary camera pan","Inside Ragefire, start Locate. Stand still and pan slowly for 15 seconds.","The marker stays near your landmark. Wait for a fresh reading.")
+step("stationary","Stationary camera pan","Inside Ragefire, wait for automatic location. Stand still and pan slowly for 15 seconds.","The marker stays near your landmark. Wait for a fresh reading.")
 snap("instance",389) snap("still",10,"ge") capture("quality","timing","solver")
 for _,mode in ipairs({"minimum","maximum"}) do
  step(mode,mode.." camera zoom","Change zoom to the "..mode..". Stay still for 10 seconds.","Watch for jumps or a lost marker. Restore normal zoom after both checks.")
@@ -84,7 +92,7 @@ snap("instance",0,"gt") snap("compact",1) visible(true)
 step("reload","Reload or reconnect","In a safe spot in a recognized dungeon, use /reload or log out and back in. Reopen CheckThat as needed.","The correct map loads and other addons remain usable.")
 event("login") snap("instance",0,"gt") visible(true) snap("errors",0)
 group("performance","Performance • five minutes")
-step("baseline","Baseline","Start inside a dungeon with Locate off and your usual addons enabled. Wait 10 seconds.","The baseline performance sample is captured.")
+step("baseline","Baseline","Start inside a dungeon. Click Release if tracking is active. Keep Locate off and your usual addons enabled. Wait 10 seconds.","The baseline performance sample is captured.")
 snap("locator",0) snap("instance",0,"gt") capture("load")
 step("sustain","Sustained navigation","Start Locate, keep the map open and play normally for five active minutes in one instance. Combat pauses the timer.","Check for stutter, UI conflicts and unexplained marker loss. Missing memory values are allowed.")
 snap("seconds",300,"ge") snap("fresh",1) snap("errors",0) capture("load","timing","solver","quality")
@@ -101,7 +109,7 @@ for _,d in ipairs({
  group(key,name)
  step(key.."entry","Identify instance","Enter "..name.." from outside. Do not manually select it.","The matching compact map opens.")
  event("zone",id) snap("instance",id) snap("selected",name) snap("compact",1) visible(true)
- step(key.."walk","Check route","Use Locate if needed and enable Follow. "..action,"The displayed location and direction agree with the terrain. Skip if no position source is available.")
+ step(key.."walk","Check route","Wait for positioning and enable Follow if paused. "..action,"The displayed location and direction agree with the terrain. Skip if no position source is available.")
  snap("instance",id) snap("following",1) snap("position",1) capture("timing","load")
  exit(key.."exit")
 end
@@ -169,6 +177,7 @@ a.checkThat()
 score("launcher","pass")
 begin("locate")
 running=true
+a.automatic=true
 now=106
 a.lastFix={u=1,v=2,sigma=.9,t=now}
 a.checkThat()
@@ -212,7 +221,7 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 12 Ragefire core"
+plan.title="TrailBlazer Alpha 13 Ragefire core"
 plan.sections={plan.sections[1]}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)

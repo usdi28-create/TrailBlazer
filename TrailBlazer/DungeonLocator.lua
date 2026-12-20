@@ -714,6 +714,7 @@ function DL.Pause()
     paused=session
     FLT.testEvent("paused")
   elseif not owned then
+    FLT.yieldTarget=true
     DL.reason="Tracking changed before combat"
   end
 end
@@ -765,10 +766,11 @@ end
 
 local function update()
   if InCombatLockdown() then DL.Pause(); return end
-  if DL.InstanceMap()~=mapId or not FLT.win:IsShown() then DL.Stop(); return end
+  if DL.InstanceMap()~=mapId or not FLT.trackingView() then DL.Stop(); return end
   local reason=inspect(saved)
   if reason then
     DL.conflicts=(DL.conflicts or 0)+1
+    FLT.yieldTarget=true
     DL.Stop("Tracking changed • "..reason)
     FLT.testEvent("handoff")
     return
@@ -800,7 +802,7 @@ local function start(id,cb,centerU,centerV,mode,resume)
   local ids=FLT.DUNGEON_ANCHORS.maps[id]
   if not ids then return false,"No flight nodes for this map" end
   if resume then
-    if resume.map~=id or not FLT.win:IsShown() then return false,"Atlas changed" end
+    if resume.map~=id or not FLT.trackingView() then return false,"Atlas changed" end
     mode=resume.pin and "pin" or resume.quest and "borrow" or nil
   end
   if busyUntil and GetTime()<busyUntil then

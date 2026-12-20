@@ -3,6 +3,8 @@ local f=CreateFrame("Frame")
 local previous,elapsed=nil,0
 local function say(s) print("|cff57e6d5TrailBlazer|r • "..s) end
 local function stop()
+ a.autoHeld=true
+ a.arrowLayout(false)
  a.release()
  a.db.queue={}
  a.following=false
@@ -21,6 +23,7 @@ end
 local unresolved
 local function showContext(name)
  if name then
+  a.confirmedMap=name
   if a.selected~=name then a.select(name) end
   a.compact=true
   a.following=a.points~=nil
@@ -37,6 +40,7 @@ local function tick()
   a.hideNavigation()
   a.updatePins(nil)
   local msg=a.DungeonLocator.Paused() and "Combat • will retry after combat" or "Paused during combat"
+  a.arrowStatus("Combat")
   a.compactStatus(msg)
   a.status:SetText(msg)
   a.message:SetText(msg)
@@ -45,8 +49,11 @@ local function tick()
  local id=a.instance()
  if id~=previous then
   local wasOpen=a.win:IsShown()
+  a.arrowLayout(false)
   a.release()
   previous=id
+  a.autoHeld,a.yieldTarget,a.confirmedMap=nil,nil,nil
+  a.resetAuto()
   a.changeRun(id)
   a.testEvent("zone",id or 0)
   a.hideNavigation()
@@ -149,6 +156,7 @@ local function tick()
  elseif mode~="Planning" then a.hideNavigation()
  else a.guide:Hide() a.hideLine() end
  a.message:SetText(mode)
+ a.arrowStatus(mode)
 end
 function a.tick()
  local ok,err=pcall(tick)
@@ -173,6 +181,19 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
+ if cmd=="auto" then
+  if arg=="off" then
+   a.db.autoLocate=false
+   a.release()
+  elseif arg=="on" then
+   a.db.autoLocate=true
+   a.autoHeld=nil
+   a.resetAuto()
+  elseif arg~="" then say(a.alias.." auto on / off") return end
+  say(a.db.autoLocate==false and "Auto Locate off" or a.autoHeld and "Auto Locate paused for this visit" or "Auto Locate on")
+  a.tick()
+  return
+ end
  if cmd=="measure" then say(a.benchmark(arg)) return end
  if cmd=="learn" then say(a.learn(arg)) return
  elseif cmd=="route" then say(a.routeTo(arg)) return
@@ -197,12 +218,16 @@ function a.command(msg)
    a.tick()
   end
   return
- elseif cmd=="overlay" then a.compact=not a.compact a.open() return
+ elseif cmd=="arrow" then
+  if not a.following and (a.instance() or not a.db.queue[1]) then say("Start a route first.") return end
+  a.closeOverlay()
+  return
+ elseif cmd=="overlay" then a.compact=not a.win:IsShown() or not a.compact a.open() return
  elseif cmd=="scale" or cmd=="opacity" then
   local n=tonumber(arg)
   local lo,hi=40,cmd=="scale" and 160 or 100
   if not n or n<lo or n>hi then say(cmd.." • "..lo.." to "..hi) return end
-  a.db[cmd]=n/100
+  a.db[cmd=="scale" and a.compact and "overlayScale" or cmd]=n/100
   a.showAtlas()
  elseif cmd=="rfc" then
   if a.instance()~=previous then a.tick() end
@@ -286,7 +311,7 @@ function a.command(msg)
    a.select(found)
   end
   a.open() return
- else say(a.alias.." • route N / done N / learn N / locate / rejoin / atlas / go X Y / stop / probe") return end
+ else say(a.alias.." • route N / done N / learn N / auto / arrow / locate / rejoin / atlas / go X Y / stop / probe") return end
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")
@@ -348,8 +373,11 @@ f:SetScript("OnUpdate",function(_,dt)
  end
  if elapsed<(tracking and .1 or .15) then return end
  elapsed=0
- if previous and a.win:IsShown() and not tracking then a.DungeonLocator.Observe() end
- if a.win:IsShown() or a.hud:IsShown() or a.following or a.db.queue[1] then a.tick() end
+
+ if a.win:IsShown() or a.hud:IsShown() or a.following or a.db.queue[1] then
+  a.tick()
+  if previous and not tracking and not a.reported then a.autoLocate(previous) end
+ end
 end)
 local taken={}
 for key,v in pairs(_G) do

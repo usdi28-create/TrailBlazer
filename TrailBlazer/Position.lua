@@ -7,6 +7,7 @@ function a.resetFix()
  a.lastFix=nil
 end
 function a.release()
+ a.automatic=nil
  dl.Stop()
  a.resetFix()
 end
@@ -39,35 +40,39 @@ function a.motionReport()
   last.first-dl.startedAt,(last.count-1)/math.max(.001,t-last.first),t-last.t,uncertainty,last.outliers or 0)
 end
 function a.locate(mode)
- if mode=="off" then a.release() return "Locator off" end
+ if mode=="off" then a.autoHeld=true a.release() return "Locator off" end
  if dl.IsRunning() then
   if mode=="pin" or mode=="borrow" then return "Locator already running" end
-  a.release() return "Locator off"
+  a.autoHeld=true a.release() return "Locator off"
  end
  if a.instance()~=a.data.map then return "Open your current instance first." end
+ a.autoHeld,a.yieldTarget,a.automatic=nil,nil,nil
  if a.unit("player",a.data.map) then return "Live coordinates available." end
- a.showAtlas()
+ if not a.arrowOnly then a.showAtlas() end
  local b=a.data.bounds
  local started,reason=dl.Start(a.data.map,accept,(b[1]+b[3])/2,(b[2]+b[4])/2,mode)
  if not started then
   a.release()
   return reason
  end
- if mode=="pin" then return "Locating • close atlas to release tracking" end
- return "Estimating position • close atlas to release tracking."
+ if mode=="pin" then return "Locating • use Release to stop tracking" end
+ return "Estimating position • use Release to stop tracking."
 end
 -- Only measured positions control checkpoints. Prediction is for the dot alone.
 function a.position(id)
+ a.nativePosition=false
  if id~=a.data.map then a.release() return end
  local u,v,z,src=a.unit("player",id)
  if u then
+  a.nativePosition=true
   if dl.IsRunning() or dl.Paused() then a.release() end
   a.level(u,v,z)
   return u,v,src,u,v
  end
  if dl.Paused() then
   local b=a.data.bounds
-  dl.Resume(id,accept,(b[1]+b[3])/2,(b[2]+b[4])/2)
+  local resumed=dl.Resume(id,accept,(b[1]+b[3])/2,(b[2]+b[4])/2)
+  if not resumed then a.yieldTarget=true end
  end
  local x,y,source,gu,gv,sigma,age=a.estimate()
  a.level(gu,gv,gu and a.lastFix and a.lastFix.z,sigma)
@@ -85,4 +90,41 @@ function a.estimate()
  end
  if last.stable and sigma<=8 then return x,y,"Estimated",last.u,last.v,sigma end
  return x,y,"Estimated",nil,nil,sigma
+end
+
+-- Observe the shared target before using it. A new selection during
+-- navigation belongs to the user until the tracker is idle again.
+local observedKind,observedPin,since,count,retry
+function a.resetAuto()
+ observedKind,observedPin,since,count,retry=nil,nil,nil,0,0
+end
+a.resetAuto()
+function a.autoLocate(id)
+ if dl.IsRunning() or dl.Paused() or InCombatLockdown() or a.autoHeld or a.db.autoLocate==false
+  or not id or id~=a.data.map or not a.trackingView() or not (a.following or a.confirmedMap==a.selected)
+  or not a.DUNGEON_ANCHORS.maps[id] or a.nativePosition or a.read(UnitIsDeadOrGhost,"player") then
+  a.resetAuto()
+  return
+ end
+ dl.Observe()
+ local now=GetTime()
+ local kind,pin=a.read(C_SuperTrack and C_SuperTrack.GetSuperTrackedMapPin)
+ if not a.number(pin) or pin<=0 then kind,pin=0,0
+ elseif not a.number(kind) then return end
+ if kind~=observedKind or pin~=observedPin then
+  observedKind,observedPin,since,count=kind,pin,now,1
+  return
+ end
+ count=count+1
+ if count<4 or now-since<.5 or now<retry then return end
+ retry=now+2
+ local b=a.data.bounds
+ local mode=pin>0 and not a.yieldTarget and "pin" or nil
+ local started=dl.Start(id,accept,(b[1]+b[3])/2,(b[2]+b[4])/2,mode)
+ if started then
+  a.yieldTarget=nil
+  a.automatic=true
+  a.resetAuto()
+  a.testEvent("automatic")
+ end
 end

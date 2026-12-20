@@ -6,7 +6,11 @@ local function frame()
  local f={scripts={}}
  function f:SetScript(k,v) self.scripts[k]=v end
  function f:Show() self.visible=true end
- function f:Hide() self.visible=false end
+ function f:Hide()
+  local shown=self.visible
+  self.visible=false
+  if shown and self.scripts.OnHide then self.scripts.OnHide(self) end
+ end
  function f:IsShown() return self.visible end
  function f:SetShown(v) self.visible=v end
  function f:IsVisible() return self.visible end
@@ -221,8 +225,15 @@ a.tick()
 assert(not pin and not dl.IsRunning())
 combat=false
 cmd("locate")
-a.win.scripts.OnHide()
+a.closeButton.scripts.OnClick()
+cycle()
+assert(a.arrowOnly and not a.win.visible and dl.IsRunning() and pin)
+a.hud.scripts.OnMouseUp(a.hud,"RightButton")
+assert(not a.arrowOnly and a.win.visible and dl.IsRunning())
+cmd("atlas")
+a.win:Hide()
 assert(not pin and not dl.IsRunning())
+cmd("map")
 assert(a.compact) cmd("overlay") assert(not a.compact) cmd("overlay") assert(a.compact) cmd("atlas") assert(not a.compact)
 cmd("scale 85") cmd("opacity 70")
 assert(a.db.scale==.85 and a.db.opacity==.7 and not a.reported)
@@ -360,6 +371,8 @@ cmd("locate pin")
 cmd("locate pin")
 cmd("rfc")
 assert(dl.IsRunning() and a.index==39)
+cmd("arrow")
+assert(a.arrowOnly and not a.details.visible and not a.win.visible)
 combat=true
 cycle()
 f.scripts.OnEvent(f,"PLAYER_REGEN_DISABLED")
@@ -368,6 +381,9 @@ assert(dl.Paused() and not dl.IsRunning() and pin==84 and not a.guide.visible)
 combat=false
 f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED")
 assert(dl.IsRunning() and not dl.Paused() and a.index==39 and not a.position(389))
+cycle()
+assert(a.arrowOnly and dl.IsRunning() and not a.win.visible)
+cmd("atlas")
 combat=true
 a.tick()
 assert(pin==84)
@@ -391,7 +407,7 @@ a.tick()
 assert(dl.IsRunning() and a.index==39)
 combat=true
 a.tick()
-a.win.scripts.OnHide()
+a.win:Hide()
 combat=false
 a.tick()
 assert(not dl.IsRunning() and not pin and not a.reported)
@@ -402,6 +418,7 @@ local function zone(value)
  id=value
  f.scripts.OnEvent(f,"ZONE_CHANGED_NEW_AREA")
 end
+cmd("atlas")
 local launcher=a.launcher
 assert(launcher and launcher.visible)
 zone(nil)
@@ -439,7 +456,8 @@ a.tick()
 assert(a.index==44 and not a.joining and a.guide.visible)
 a.win:Hide()
 a.tick()
-assert(not a.win.visible)
+assert(not a.win.visible and a.arrowOnly and a.guide.visible and not a.details.visible)
+assert(not lines[1].visible)
 launcher.scripts.OnClick(launcher,"LeftButton")
 assert(a.win.visible and a.compact and a.index==44)
 function Minimap:GetCenter() return 100,100 end
@@ -689,3 +707,124 @@ assert(dl._stats().extraNodes>0 and not a.position(389))
 cmd("locate off")
 assert(not pin and not a.reported)
 print("Passed extended reference search without a false fix")
+
+-- Resize in physical cursor pixels with a scaled UI, then close and
+-- reopen without losing progress, forcing the user's minimap line or
+-- changing the full atlas scale.
+do
+ function UIParent:GetWidth() return 1920 end
+ function UIParent:GetHeight() return 1080 end
+ function UIParent:GetEffectiveScale() return .8 end
+ function a.win:GetLeft() return 20 end
+ function a.win:GetTop() return 800 end
+ function a.win:GetScale() return self.scale or 1 end
+ function a.win:SetScale(v) self.scale=v end
+ local x,y=500,500
+ function GetCursorPosition() return x,y end
+ atRFC(17065,17062)
+ cmd("map")
+ cmd("scale 100")
+ local grip=a.resizeGrip
+ assert(grip.visible and a.compact and a.win.scale==1 and a.guide.visible)
+ grip.scripts.OnDragStart()
+ x,y=x+538*.8*.25,y-398*.8*.25
+ grip.scripts.OnUpdate()
+ assert(math.abs(a.win.scale-1.25)<.0001)
+ x,y=3000,-3000
+ grip.scripts.OnUpdate()
+ assert(a.db.overlayScale==1.6)
+ x,y=-3000,3000
+ grip.scripts.OnUpdate()
+ assert(a.db.overlayScale==.4)
+ grip.scripts.OnDragStop()
+ assert(not grip.scripts.OnUpdate)
+ local idx,line=a.index,a.db.line
+ a.closeButton.scripts.OnClick()
+ assert(a.arrowOnly and not a.win.visible and a.guide.visible and not a.details.visible)
+ assert(a.index==idx and not lines[1].visible and a.db.line==line)
+ a.hud.scripts.OnMouseUp(a.hud,"RightButton")
+ assert(a.details.visible and not a.arrowOnly and a.win.visible and a.win.scale==.4)
+ cmd("atlas")
+ assert(not grip.visible and a.win.scale==.85)
+ cmd("overlay")
+ grip.scripts.OnClick()
+ assert(a.db.overlayScale==1 and a.win.scale==1)
+ cmd("arrow")
+ cmd("stop")
+ assert(not a.arrowOnly and not a.hud.visible and not a.reported)
+end
+print("Passed overlay resizing, limits, reset, arrow-only guidance, restoration and stop")
+
+-- Automatic sampling waits through contention, respects user choices
+-- and keeps tracking through a compact-map close and combat.
+do
+ local function advance(ticks)
+  for j=1,ticks do
+   now=now+.16
+   f.scripts.OnUpdate(f,.16)
+  end
+ end
+ zone(nil)
+ n,w,z=nil,nil,nil
+ kind,pin,stale,user=2,84,false,false
+ zone(389)
+ advance(3)
+ assert(not dl.IsRunning() and pin==84)
+ advance(4)
+ assert(dl.IsRunning() and dl.Report():find("borrowed pin 2/84"))
+ a.closeButton.scripts.OnClick()
+ cycle()
+ assert(a.arrowOnly and dl.IsRunning())
+ combat=true
+ advance(2)
+ assert(dl.Paused() and pin==84)
+ combat=false
+ advance(2)
+ assert(dl.IsRunning() and not a.win.visible)
+ pin=121
+ cycle()
+ advance(20)
+ assert(not dl.IsRunning() and pin==121)
+ pin=nil
+ advance(20)
+ assert(dl.IsRunning())
+ cmd("locate off")
+ advance(25)
+ assert(not dl.IsRunning() and not pin)
+ zone(nil)
+ zone(389)
+ user=true
+ advance(12)
+ assert(not dl.IsRunning() and not pin)
+ user=false
+ advance(15)
+ assert(dl.IsRunning())
+ atRFC(17065,17062)
+ advance(10)
+ assert(not dl.IsRunning() and a.nativePosition)
+ n,w,z=nil,nil,nil
+ advance(10)
+ assert(dl.IsRunning())
+ cmd("auto off")
+ zone(nil)
+ zone(389)
+ advance(12)
+ assert(not dl.IsRunning() and not pin)
+ cmd("auto on")
+ advance(10)
+ assert(dl.IsRunning())
+ cmd("stop")
+ advance(20)
+ assert(not dl.IsRunning() and not a.reported)
+ zone(nil)
+ zone(189)
+ advance(12)
+ assert(not dl.IsRunning())
+ zone(nil)
+ zone(389)
+ for j=1,20 do pin=100+j advance(1) end
+ assert(pin==120 and not dl.IsRunning())
+ zone(nil)
+ assert(pin==120)
+end
+print("Passed automatic location, stable pins, combat, handoff, native fallback, opt-out and ambiguous wings")
