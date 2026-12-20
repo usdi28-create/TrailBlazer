@@ -1,15 +1,16 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 1](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha1.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 2](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha2.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. Only offline tests have run.
 
 ## First field test · Ragefire Chasm
 
 1. In Orgrimmar use `/tb rfc`. The entrance approach is approximate. The outdoor grid cannot model the city's overlapping passages. Enter the portal yourself.
-2. Inside, stand still outside combat. The atlas should open if you used the entrance shortcut. Otherwise use `/tb rfc`. Type `/tb probe` and note the source and coordinate lines.
-3. Walk to the first turn and repeat the probe. Check whether the green player dot moves in the correct direction. If the source says **none**, use the atlas manually. Gold marks the selected checkpoint, not the player. White marks a known entrance. Blue dots appear only for visible group positions.
-4. Report the two probe outputs, the nearest landmark, and any wrong turns or UI conflicts. Crop unrelated chat and character names from screenshots. Probe output stays in your own chat window.
+2. Inside, use `/tb rfc` to open the atlas and follow the route. Green indicates live coordinates. If position is unavailable, click **Locate**. This optional mode temporarily cycles WoW’s shared navigation target through flight nodes and dims its marker. It requires an idle tracker. Avoid running another dungeon locator at the same time.
+3. Stand still with the camera angled toward the horizon for several seconds. Yellow indicates an estimate. Two consistent readings with reported uncertainty at most eight yards can advance checkpoints. The dot can predict up to half a second of movement and expires after two seconds without a fix. Red means manual navigation. Gold marks a checkpoint, white the entrance and blue visible group positions.
+4. At the first turn use `/tb probe`. Check that the dot matches the room. Use Back or Next or click a checkpoint if needed. Close the atlas or use **Release** to stop sampling. Combat, changing maps and another tracking selection also stop it. Restart manually after combat.
+5. Use **Overlay** for the compact view. Drag its top bar to reposition it. The camera estimate cannot supply player facing for the compass arrow.
 
 ## Controls
 
@@ -20,6 +21,10 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb` | Toggle the atlas. Scroll the directory or use Previous and More. |
 | `/tb go 45 62` | Replace the queue with a destination in the current outdoor zone. |
 | `/tb add 48.2 65` | Append a stop. The queue and minimap preference are saved per character. |
+| `/tb locate` | Toggle temporary camera positioning in the current instance. |
+| `/tb overlay` | Toggle the compact view. |
+| `/tb scale 85` | Set atlas size from 40 to 160 percent, limited by screen size. |
+| `/tb opacity 70` | Set atlas opacity from 40 to 100 percent. |
 | `/tb line` | Toggle the minimap line. |
 | `/tb atlas ragefire` | Preview the first matching entry. Select the correct wing manually in shared instances. |
 | `/tb segment` | Cycle the recorded paths for this instance. Select Follow to start. |
@@ -29,13 +34,13 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb reverse` | Reverse the selected segment. It may not lead to an exit. |
 | `/tb stop` | Clear navigation and the outdoor queue. |
 
-Click near a route vertex to select it. Right-click the diagram to reverse direction. Turquoise marks the active segment and clay marks other segments. The atlas is a north-up diagram, not a room map. Its coordinate readout uses diagram yards. Boss numbers identify markers, not a required kill order.
+Click near a route vertex to select it. Right-click the diagram to reverse direction. Turquoise marks the active segment and clay marks other segments. The north-up atlas draws available room textures from the client. Ragefire includes labeled bosses and portraits when supported. Its coordinate readout uses diagram yards. Boss numbers identify markers, not a required kill order.
 
 ## Coverage and limitations
 
 Outdoor A* covers Kalimdor and the Eastern Kingdoms. A bearing-only arrow is a direction, not a verified walk. Paths marked Estimated can have uncertain endpoint access. The grid penalizes water and rejects long continuous swims. It does not account for hostile creatures, doors, movement abilities, or every obstruction. No automatic travel between continents.
 
-The atlas includes 37 entries. Of those, 31 have walking segments and six have boss markers only. Hyjal Summit and Barrow Deeps are marker-only raid previews. Four maps have route geometry without boss markers. Some paths are approximate. Instance location requires usable client coordinates in the matching instance. Combat pauses guidance. Floors are not resolved. No tracking targets are changed, no messages are sent to other players and no movement is automated.
+The atlas includes 37 entries. Of those, 31 have walking segments and six have boss markers only. Hyjal Summit and Barrow Deeps are marker-only raid previews. Four maps have route geometry without boss markers. Some paths are approximate. Automatic guidance requires client coordinates or reliable estimates. Camera angle, zoom, terrain and client restrictions can impair estimates. Combat pauses guidance. Floors are not resolved. Outside Locate the addon leaves tracking targets alone. No messages are sent to other players and no movement is automated.
 
 ## Build
 

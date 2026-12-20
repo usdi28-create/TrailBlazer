@@ -3,6 +3,7 @@ local f=CreateFrame("Frame")
 local previous,elapsed=nil,0
 local function say(s) print("|cff57e6d5TrailBlazer|r • "..s) end
 local function stop()
+ a.release()
  a.db.queue={}
  a.following=false
  a.hideNavigation()
@@ -17,14 +18,17 @@ local function tick()
  if not a.db then return end
  local db=a.db
  if InCombatLockdown() then
+  a.release()
   a.hideNavigation()
   a.updatePins(nil)
+  a.compactStatus("Paused during combat")
   a.status:SetText("Position paused during combat")
   a.message:SetText("Paused during combat")
   return
  end
  local id=a.instance()
  if id~=previous then
+  a.release()
   previous=id
   a.hideNavigation()
   a.following=false
@@ -39,15 +43,18 @@ local function tick()
    say(name.." • "..a.alias.." opens the atlas.")
   elseif id then say("Open the atlas to choose the correct wing.") end
  end
- local u,v,z,source
- if id and id==a.data.map then u,v,z,source=a.unit("player",id) end
- a.updatePins(id,u,v)
+ local u,v,source,gu,gv,sigma=a.position(id)
+ a.updatePins(id,u,v,sigma)
  local status
  if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
  elseif id~=a.data.map then status="Preview • select the current instance or wing"
- elseif not u then status="Position unavailable • use Back and Next for manual progress"
- else status=("Live 2D • %s • %.0f, %.0f • floors unverified"):format(source,u,v) end
+ elseif sigma then status=("|cffffdc62Estimated • %.0f, %.0f • uncertainty %.1f yd|r"):format(u,v,sigma)
+ elseif u then status=("|cff89ff60Live • %s • %.0f, %.0f|r"):format(source,u,v)
+ elseif a.DungeonLocator.IsRunning() then
+  status="|cffff9977Finding position • hold still and tilt toward the horizon|r"
+ else status="|cffff8176Position unavailable|r • try Locate or use Back / Next" end
  a.status:SetText(status)
+ a.compactStatus(status)
  if not (a.following or db.queue[1]) then
   if a.hud:IsShown() then a.hideNavigation() a.hud:Hide() end
   return
@@ -56,9 +63,10 @@ local function tick()
  local route,mode
  if a.following then
   a.target:SetText(a.selected)
-  if u and a.points then
+  if gu and a.points then
    local index
-   index,route,mode=a.follow(a.points,u,v,a.index)
+   index,route,mode=a.follow(a.points,gu,gv,a.index)
+   if sigma then mode=mode:gsub("Live","Estimated") end
    if index~=a.index then a.index=index a.refresh() end
   else mode=status end
   if a.points then mode=mode.." • "..a.index.."/"..#a.points end
@@ -86,6 +94,7 @@ end
 function a.tick()
  local ok,err=pcall(tick)
  if not ok then
+  a.release()
   a.hideNavigation()
   a.status:SetText("Navigation paused • "..a.alias.." probe for diagnostics")
   if not a.reported then say("Navigation error: "..tostring(err)) a.reported=true end
@@ -104,10 +113,19 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
- if cmd=="" then
+ if cmd=="locate" then say(a.locate())
+ elseif cmd=="overlay" then a.compact=not a.compact a.open() return
+ elseif cmd=="scale" or cmd=="opacity" then
+  local n=tonumber(arg)
+  local lo,hi=40,cmd=="scale" and 160 or 100
+  if not n or n<lo or n>hi then say(cmd.." • "..lo.." to "..hi) return end
+  a.db[cmd]=n/100
+  a.showAtlas()
+ elseif cmd=="" then
   if a.win:IsShown() then a.win:Hide() else a.open() end
   return
  elseif cmd=="rfc" then
+  if a.instance()~=previous then a.tick() end
   if a.instance()==389 then a.select("Ragefire Chasm") a.following=true a.open() return end
   waypoint(1454,53,48.9,"Ragefire • Orgrimmar",false,true)
  elseif cmd=="go" or cmd=="add" then
@@ -159,6 +177,7 @@ function a.command(msg)
   a.following=not a.following
   say(a.following and "Following segment" or "Segment paused")
  elseif cmd=="atlas" or cmd=="dungeon" or cmd=="raid" then
+  a.compact=false
   if arg~="" then
    local found
    for _,name in ipairs(a.names) do

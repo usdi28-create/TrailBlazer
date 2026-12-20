@@ -12,6 +12,8 @@ local function box(parent,x,y,w,h,color,layer)
 end
 local function label(parent,x,y,w,h,text,color,font)
  local f=at(parent:CreateFontString(nil,"OVERLAY",font or "GameFontHighlight"),x,y,w,h)
+ local face=f:GetFont()
+ if face then f:SetFont(face,font=="GameFontNormalLarge" and 15 or font=="GameFontHighlightSmall" and 11 or 12,"OUTLINE") end
  f:SetJustifyH("LEFT")
  f:SetTextColor(unpack(color))
  f:SetText(text)
@@ -58,18 +60,22 @@ win:SetPoint("CENTER")
 win:SetFrameStrata("HIGH")
 movable(win)
 win:Hide()
+win:SetScript("OnHide",a.release)
 if UISpecialFrames then table.insert(UISpecialFrames,"TrailBlazerAtlas") end
-box(win,0,0,790,556,c.ink)
-box(win,0,0,790,3,c.turquoise,"BORDER")
-label(win,20,12,210,26,"TRAILBLAZER",c.ochre,"GameFontNormalLarge")
-local title=label(win,234,12,500,26,"",c.sand,"GameFontNormalLarge")
-button(win,741,11,32,"X",function() win:Hide() end)
+local chrome=at(CreateFrame("Frame",nil,win),0,0,790,556)
+box(chrome,0,0,790,556,c.ink)
+box(chrome,0,0,790,3,c.turquoise,"BORDER")
+label(chrome,14,12,130,26,"TRAILBLAZER",c.ochre,"GameFontNormalLarge")
+local title=label(chrome,234,4,397,45,"",c.sand,"GameFontNormalLarge")
+local locate=button(chrome,637,11,96,"Locate",function() a.command("locate") end)
+button(chrome,741,11,32,"X",function() win:Hide() end)
 local board=at(CreateFrame("Frame",nil,win),234,55,538,363)
+board:SetClipsChildren(true)
 box(board,0,0,538,363,{.065,.085,.084})
-for i=1,9 do box(board,i*54,0,1,363,{.095,.12,.118},"BORDER") end
-for i=1,6 do box(board,0,i*54,538,1,{.095,.12,.118},"BORDER") end
-local note=label(win,235,420,538,36,"",c.turquoise,"GameFontHighlightSmall")
-a.status=label(win,235,457,536,38,"",c.sand)
+for i=1,9 do box(board,i*54,0,1,363,{.095,.12,.118},"BACKGROUND") end
+for i=1,6 do box(board,0,i*54,538,1,{.095,.12,.118},"BACKGROUND") end
+local note=label(chrome,235,420,538,36,"",c.turquoise,"GameFontHighlightSmall")
+a.status=label(chrome,235,457,536,38,"",c.sand)
 local rows,paths,markers,pins={},{},{},{}
 local offset=0
 local function list()
@@ -85,19 +91,19 @@ local function scroll(d)
  list()
 end
 for i=1,12 do
- local b=button(win,18,55+(i-1)*33,202,"",function(self) a.select(self.name) end)
+ local b=button(chrome,18,55+(i-1)*33,202,"",function(self) a.select(self.name) end)
  b:EnableMouseWheel(true)
  b:SetScript("OnMouseWheel",function(_,d) scroll(-3*d) end)
  rows[i]=b
 end
-button(win,18,457,97,"Previous",function() scroll(-12) end)
-button(win,120,457,100,"More",function() scroll(12) end)
-button(win,18,508,202,"Ragefire entrance",function() a.command("rfc") end)
-local lineButton=button(win,235,508,115,"Minimap",function() a.command("line") end)
-button(win,356,508,97,"Segment",function() a.command("segment") end)
-button(win,459,508,82,"Back",function() a.command("back") end)
-button(win,547,508,82,"Next",function() a.command("next") end)
-button(win,635,508,137,"Follow / Pause",function() a.command("follow") end)
+button(chrome,18,457,97,"Previous",function() scroll(-12) end)
+button(chrome,120,457,100,"More",function() scroll(12) end)
+button(chrome,18,508,202,"Ragefire entrance",function() a.command("rfc") end)
+local lineButton=button(chrome,235,508,115,"Minimap",function() a.command("line") end)
+button(chrome,356,508,97,"Segment",function() a.command("segment") end)
+button(chrome,459,508,82,"Back",function() a.command("back") end)
+button(chrome,547,508,82,"Next",function() a.command("next") end)
+button(chrome,635,508,137,"Follow / Pause",function() a.command("follow") end)
 local function pin(color,size)
  local t=box(board,0,0,size,size,color,"OVERLAY")
  t:Hide()
@@ -110,6 +116,38 @@ local function xy(u,v)
  local s=math.min(500/(r-x),321/(b-y))
  return (u-(x+r)*.5)*s,((b+y)*.5-v)*s
 end
+local rooms,shown={},nil
+local function terrain(d)
+ if shown==d then return end
+ shown=d
+ for _,t in ipairs(rooms) do t:Hide() end
+ local l,top,r,b=unpack(d.bounds)
+ local k=math.min(500/(r-l),321/(b-top))
+ local n=0
+ for _,p in ipairs(a.rooms[d.map] or {}) do
+  local x,y=xy(p[2],p[3])
+  local w,h=p[4]*k,p[5]*k
+  if math.abs(x)<269+(w+h)/2 and math.abs(y)<182+(w+h)/2 then
+   n=n+1
+   local t=rooms[n] or board:CreateTexture(nil,"BORDER")
+   rooms[n]=t
+   t:SetDrawLayer("BORDER",math.max(-8,math.min(7,p[7])))
+   t:ClearAllPoints()
+   t:SetPoint("CENTER",board,"CENTER",x,y)
+   local turn=a.quarter(p[6])
+   t:SetRotation(0)
+   t:SetTexCoord(unpack(a.turns[turn or 0]))
+   if not turn then t:SetRotation(p[6])
+   elseif turn%2==1 then w,h=h,w end
+   t:SetSize(w+.5,h+.5)
+   t:SetTexture(p[1])
+   t:SetVertexColor(.87,.87,.87,1)
+   t:Show()
+  end
+ end
+end
+local portraits={11611,7970,11429,2007}
+local faces,names={},{}
 board:EnableMouse(true)
 board:SetScript("OnMouseDown",function(_,button)
  if InCombatLockdown() then return end
@@ -138,7 +176,8 @@ local function place(t,u,v)
  t:SetPoint("CENTER",board,"CENTER",x,y)
  t:Show()
 end
-function a.updatePins(id,u,v)
+function a.updatePins(id,u,v,sigma)
+ locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
  if not win:IsShown() then return end
  for _,t in ipairs(pins) do t:Hide() end
  if id~=a.data.map or InCombatLockdown() then return end
@@ -154,10 +193,12 @@ function a.updatePins(id,u,v)
   end
  end
  pins[41]=pins[41] or pin({.54,1,.38},9)
+ a.paint(pins[41],sigma and {1,.87,.17} or {.54,1,.38})
  place(pins[41],u,v)
 end
 function a.refresh()
  local d=a.data
+ terrain(d)
  title:SetText(d.name.."   •   "..(d.raid and "Raid" or "Dungeon"))
  lineButton.caption:SetText(a.db.line and "Minimap on" or "Minimap off")
  local j=0
@@ -175,12 +216,31 @@ function a.refresh()
   end
  end
  for _,m in ipairs(markers) do m:Hide() end
+ for _,t in ipairs(faces) do t:Hide() end
+ for _,t in ipairs(names) do t:Hide() end
  for i,b in ipairs(d.bosses) do
   local m=markers[i] or label(board,0,0,30,17,"",c.ochre)
   markers[i]=m
   m:SetJustifyH("CENTER")
   m:SetText(tostring(i))
   place(m,b[2],b[3])
+  if d.map==389 and portraits[i] then
+   local t=faces[i] or board:CreateTexture(nil,"ARTWORK",nil,5)
+   faces[i]=t
+   t:SetSize(25,25)
+   if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID,t,portraits[i]) then
+    place(t,b[2],b[3])
+    m:Hide()
+   end
+   local f=names[i] or label(board,0,0,170,22,"",c.sand,"GameFontHighlightSmall")
+   names[i]=f
+   f:SetText(i..". "..b[1])
+   f:SetJustifyH("CENTER")
+   f:ClearAllPoints()
+   local x,y=xy(b[2],b[3])
+   f:SetPoint("CENTER",board,"CENTER",x+(i==3 and -40 or i==4 and 26 or 0),y+(i==3 and 20 or -20))
+   f:Show()
+  end
  end
  place(entry,d.entrance and d.entrance[1],d.entrance and d.entrance[2])
  local p=a.points and a.points[a.index]
@@ -203,6 +263,8 @@ function a.refresh()
 end
 function a.select(name,branch)
  if not a.DUNGEON_MAPS[name] then return end
+ a.release()
+ a.updatePins(nil)
  a.selected,a.data,a.branch,a.index=name,a.DUNGEON_MAPS[name],branch or 1,1
  a.reversed=false
  a.points=a.walk(a.data,a.branch)
@@ -210,8 +272,27 @@ function a.select(name,branch)
  for i,n in ipairs(a.names) do if n==name then offset=math.min(i-1,#a.names-12) break end end
  a.refresh()
 end
+local bar=at(CreateFrame("Frame",nil,win),0,0,538,35)
+box(bar,0,0,538,35,c.ink)
+local mini=label(bar,8,0,358,35,"",c.sand,"GameFontHighlightSmall")
+local toggle=button(bar,368,3,79,"Locate",function() a.command("locate") end)
+button(bar,452,3,80,"Atlas",function() a.command("overlay") end)
+bar:Hide()
+button(chrome,147,10,73,"Overlay",function() a.command("overlay") end)
+function a.compactStatus(s)
+ mini:SetText(s)
+ toggle.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
+end
 function a.showAtlas()
- win:SetScale(math.min(1,(UIParent:GetWidth()-20)/790,(UIParent:GetHeight()-20)/556))
+ local compact=a.compact
+ local w,h=compact and 538 or 790,compact and 398 or 556
+ chrome:SetShown(not compact)
+ bar:SetShown(compact and true or false)
+ board:ClearAllPoints()
+ board:SetPoint("TOPLEFT",compact and 0 or 234,compact and -35 or -55)
+ win:SetSize(w,h)
+ win:SetAlpha(a.db.opacity or 1)
+ win:SetScale(math.min(a.db.scale or 1,(UIParent:GetWidth()-20)/w,(UIParent:GetHeight()-20)/h))
  win:Show()
  a.refresh()
 end

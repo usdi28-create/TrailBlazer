@@ -1,4 +1,5 @@
 -- Run against the packaged grids and navigation code, including map projection.
+local driver
 local worker,lines,frames=nil,{},{}
 local function noop() end
 local function frame()
@@ -59,6 +60,7 @@ for line in io.lines("TrailBlazer/TrailBlazer.toc") do
  if line:find("%.lua$") then
   assert(loadfile("TrailBlazer/"..line:gsub("\\","/")))("TrailBlazer",a)
   if line:find("Planner") then worker=frames[#frames] end
+  if line:find("DungeonLocator") then driver=frames[#frames-1] end
  end
 end
 local f=frames[#frames]
@@ -135,3 +137,71 @@ assert(not a.detect(189))
 cmd("atlas ragefire")
 assert(a.selected=="Ragefire Chasm" and not a.reported)
 print("Passed terrain, queue, minimap, instance transition, manual, live, stale, restricted, combat, raid and shared wings")
+
+-- Exercise the actual locator with projected flight nodes in a simulated RFC.
+local dl=a.DungeonLocator
+local now,pin,quest,waypoint=10,nil,15,false
+function wipe(t) for k in pairs(t) do t[k]=nil end end
+function GetTime() return now end
+function GetCameraZoom() return 0 end
+function GetUnitSpeed() return 7 end
+SuperTrackedFrame={alpha=.7,GetAlpha=function(self) return self.alpha end,SetAlpha=function(self,v) self.alpha=v end}
+WorldFrame=frame()
+function WorldFrame:GetWidth() return 1920 end
+function WorldFrame:GetHeight() return 1080 end
+function WorldFrame:GetCenter() return 960,540 end
+C_SuperTrack={
+ GetSuperTrackedMapPin=function() return 2,pin end,
+ GetSuperTrackedQuestID=function() return quest end,
+ IsSuperTrackingUserWaypoint=function() return waypoint end,
+ SetSuperTrackedMapPin=function(kind,v) assert(kind==2) pin=v end,
+ ClearSuperTrackedMapPin=function() pin=nil end
+}
+local camera={a.points[1].x,a.points[1].y,0,0,.05}
+local viewport={w=1920,h=1080,f=dl.Focal(1920,1080,90)}
+local marker=frame()
+function marker:GetWidth() return 16 end
+function marker:GetCenter()
+ local node=a.DUNGEON_ANCHORS.nodes[pin]
+ local x,y=dl.Project(viewport,camera,unpack(node))
+ if x and x>15 and x<1905 and y>15 and y<1065 then return x,y end
+end
+C_Navigation={GetFrame=function() return marker end}
+id=389
+a.tick()
+cmd("rfc")
+assert(#a.rooms[389]==13 and not pin)
+cmd("locate") assert(not pin)
+quest,waypoint=0,true
+cmd("locate") assert(not pin)
+waypoint=false
+cmd("locate") assert(pin and driver.visible and SuperTrackedFrame.alpha==0)
+local function cycle()
+ now=now+.02
+ driver.scripts.OnUpdate()
+end
+for i=1,350 do cycle() end
+local x,y,src,gu,gv,sigma=a.position(389)
+print("Simulated fix",x,y,src,gu,gv,sigma,dl._stats().why)
+assert(src=="Estimated" and gu and math.abs(gu+camera[2]-dl.C)<1 and math.abs(gv+camera[1]-dl.C)<1)
+a.tick()
+assert(a.index==2)
+now=now+2.1
+a.tick()
+assert(not a.position(389) and not a.guide.visible)
+pin=99999
+cycle()
+assert(pin==99999 and not dl.IsRunning() and SuperTrackedFrame.alpha==.7)
+pin=nil
+cmd("locate")
+combat=true
+a.tick()
+assert(not pin and not dl.IsRunning())
+combat=false
+cmd("locate")
+a.win.scripts.OnHide()
+assert(not pin and not dl.IsRunning())
+cmd("overlay") assert(a.compact) cmd("atlas") assert(not a.compact)
+cmd("scale 85") cmd("opacity 70")
+assert(a.db.scale==.85 and a.db.opacity==.7 and not a.reported)
+print("Passed simulated camera, progression, expiry, tracking ownership and overlay settings")
