@@ -46,7 +46,29 @@ function a.instance()
 end
 function a.detect(id)
  local list=matches[id]
- if list and #list==1 then return list[1] end
+ if not list then return end
+ if #list==1 then return list[1] end
+ -- Shared map IDs need an explicit wing name or a unique position match.
+ for _,api in ipairs({"GetSubZoneText","GetRealZoneText","GetInstanceInfo"}) do
+  local zone=a.read(_G[api])
+  if not (issecretvalue and issecretvalue(zone)) and type(zone)=="string" and zone~="" then
+   for _,name in ipairs(list) do
+    local wing=name:match(": (.+)$")
+    if zone==name or (wing and (zone==wing or zone=="The "..wing)) then return name end
+   end
+  end
+ end
+ local n,w,_,world=a.read(UnitPosition,"player")
+ if not (a.number(n) and a.number(w) and a.number(world) and world==id) then return end
+ local found
+ for _,name in ipairs(list) do
+  local b=maps[name].bounds
+  if C-w>=b[1] and C-w<=b[3] and C-n>=b[2] and C-n<=b[4] then
+   if found then return end
+   found=name
+  end
+ end
+ return found
 end
 local function inAtlas(u,v)
  local b=a.data and a.data.bounds
@@ -129,6 +151,7 @@ end
 function a.joinRoute(u,v,sigma)
  local first=a.points[1]
  if (C-v-first.x)^2+(C-u-first.y)^2<81 then
+  a.index=1
   a.endJoin()
   return
  end
@@ -163,7 +186,7 @@ function a.follow(points,u,v,index)
  local t=math.max(0,math.min(1,((p.x-prev.x)*dx+(p.y-prev.y)*dy)/math.max(1,dx*dx+dy*dy)))
  local rx,ry=prev.x+t*dx,prev.y+t*dy
  local off=math.sqrt((p.x-rx)^2+(p.y-ry)^2)
- if off>35 then return index,nil,"Off route • "..a.alias.." rejoin" end
+ if off>35 then return index,nil,"Finding route",true end
  local yards=dist
  for i=index+1,#points do
   local b,c=points[i-1],points[i]

@@ -13,9 +13,21 @@ local function stop()
 end
 local function progress(delta)
  a.endJoin()
+ a.manual=true
  local n=a.points and #a.points or #a.data.bosses
  a.index=math.max(1,math.min(n,a.index+delta))
  a.refresh()
+end
+local unresolved
+local function showContext(name)
+ if name then
+  if a.selected~=name then a.select(name) end
+  a.compact=true
+  a.following=a.points~=nil
+ else
+  a.compact=false
+ end
+ a.showAtlas()
 end
 local function tick()
  if not a.db then return end
@@ -32,20 +44,29 @@ local function tick()
  end
  local id=a.instance()
  if id~=previous then
+  local wasOpen=a.win:IsShown()
   a.release()
   previous=id
   a.hideNavigation()
   a.following=false
   local name=a.detect(id)
+  unresolved=id and not name
   if name then
    a.select(name)
-   if id==389 and db.queue[1] and db.queue[1].rfc then
-    table.remove(db.queue,1)
-    a.following=true
-    a.showAtlas()
-   end
-   say(name.." • "..a.alias.." opens the atlas.")
-  elseif id then say("Open the atlas to choose the correct wing.") end
+   if id==389 and db.queue[1] and db.queue[1].rfc then table.remove(db.queue,1) end
+   showContext(name)
+  elseif id then
+   showContext(nil)
+   say("Choose your wing in the atlas if listed.")
+  elseif wasOpen then
+   showContext(nil)
+  end
+ elseif unresolved and id then
+  local name=a.detect(id)
+  if name then
+   unresolved=false
+   if a.win:IsShown() and not a.following then showContext(name) end
+  end
  end
  local u,v,source,gu,gv,sigma,age=a.position(id)
  a.updatePins(id,u,v,sigma,age)
@@ -70,13 +91,21 @@ local function tick()
  if a.following then
   a.target:SetText(a.selected)
   if gu and a.points then
-   local index
-   if a.joining then mode=a.joinRoute(gu,gv,sigma) end
-   a.joinHint=mode
-   if mode then
-    index=a.index
-    a.compactStatus(mode)
-   else index,route,mode=a.follow(a.points,gu,gv,a.index) end
+   local index,off
+   if not a.joining then
+    index,route,mode,off=a.follow(a.points,gu,gv,a.index)
+    if off and not a.manual then a.startJoin()
+    elseif off then mode="Manual • approach checkpoint"
+    elseif index~=a.index or route then a.manual=false end
+   end
+   if a.joining then
+    mode=a.joinRoute(gu,gv,sigma)
+    if mode then
+     index=a.index
+     a.compactStatus(mode)
+    else index,route,mode=a.follow(a.points,gu,gv,a.index) end
+   end
+   a.joinHint=a.joining and mode or nil
    if sigma then mode=mode:gsub("Live","Estimated") end
    if index~=a.index then a.index=index a.refresh() end
    a.lastBearing=route and sigma and {route=route,index=a.index,time=GetTime()} or nil
@@ -138,7 +167,23 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
- if cmd=="locate" then say(a.locate(arg))
+ if cmd=="locate" then
+  if arg=="pin" and a.points and a.instance()==a.data.map then
+   a.following=true
+   if not a.manual and not a.DungeonLocator.IsRunning() then a.startJoin() end
+  end
+  say(a.locate(arg))
+ elseif cmd=="map" or cmd=="" then
+  local id=a.instance()
+  local name=a.detect(id)
+  if not name and id and a.data.map==id and a.following then name=a.selected end
+  if cmd=="" and a.win:IsShown() and a.compact==(name~=nil) and (not name or a.selected==name) then
+   a.win:Hide()
+  else
+   showContext(name)
+   a.tick()
+  end
+  return
  elseif cmd=="overlay" then a.compact=not a.compact a.open() return
  elseif cmd=="scale" or cmd=="opacity" then
   local n=tonumber(arg)
@@ -146,9 +191,6 @@ function a.command(msg)
   if not n or n<lo or n>hi then say(cmd.." • "..lo.." to "..hi) return end
   a.db[cmd]=n/100
   a.showAtlas()
- elseif cmd=="" then
-  if a.win:IsShown() then a.win:Hide() else a.open() end
-  return
  elseif cmd=="rfc" then
   if a.instance()~=previous then a.tick() end
   if a.instance()==389 then
@@ -195,6 +237,7 @@ function a.command(msg)
   if not b then say("Use a boss number shown on the atlas.") return end
   if a.points then
    a.endJoin()
+   a.manual=true
    local best=math.huge
    for j,p in ipairs(a.points) do
     local dist=(51200/3-p.y-b[2])^2+(51200/3-p.x-b[3])^2
@@ -230,6 +273,8 @@ function a.command(msg)
 end
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+f:RegisterEvent("ZONE_CHANGED_INDOORS")
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:SetScript("OnEvent",function(_,event)
@@ -237,8 +282,9 @@ f:SetScript("OnEvent",function(_,event)
   TrailBlazerDB=TrailBlazerDB or {queue={},line=true}
   a.db=TrailBlazerDB
   a.db.queue=a.db.queue or {}
+  a.setupLauncher()
   a.select("Ragefire Chasm")
-  say(a.alias.." opens the atlas • "..a.alias.." rfc guides to Ragefire Chasm")
+  say(a.alias.." opens the current map • right-click the minimap button for the atlas")
  end
  a.tick()
 end)

@@ -49,7 +49,7 @@ a.guide:SetParent(hud)
 a.guide:SetPoint("LEFT",hud,"LEFT")
 a.target=label(hud,118,6,218,28,"",c.ochre)
 a.message=label(hud,118,32,218,32,"",c.sand,"GameFontHighlightSmall")
-button(hud,118,65,66,"Atlas",function() a.open() end)
+button(hud,118,65,66,"Atlas",function() a.command("atlas") end)
 button(hud,190,65,66,"Next",function() a.command("next") end)
 button(hud,262,65,75,"Stop",function() a.command("stop") end)
 hud:Hide()
@@ -67,7 +67,14 @@ box(chrome,0,0,790,556,c.ink)
 box(chrome,0,0,790,3,c.turquoise,"BORDER")
 label(chrome,14,12,130,26,"TRAILBLAZER",c.ochre,"GameFontNormalLarge")
 local title=label(chrome,234,4,397,45,"",c.sand,"GameFontNormalLarge")
-local locate=button(chrome,637,11,96,"Locate",function() a.command("locate") end)
+function a.clickLocate()
+ if a.DungeonLocator.IsRunning() or a.DungeonLocator.Paused() then
+  a.command("locate off")
+ else
+  a.command("locate pin")
+ end
+end
+local locate=button(chrome,637,11,96,"Locate",a.clickLocate)
 button(chrome,741,11,32,"X",function() win:Hide() end)
 local board=at(CreateFrame("Frame",nil,win),234,55,538,363)
 board:SetClipsChildren(true)
@@ -91,7 +98,7 @@ local function scroll(d)
  list()
 end
 for i=1,12 do
- local b=button(chrome,18,55+(i-1)*33,202,"",function(self) a.select(self.name) end)
+ local b=button(chrome,18,55+(i-1)*33,202,"",function(self) a.select(self.name) a.following=a.data.map==a.instance() and a.points~=nil a.tick() end)
  b:EnableMouseWheel(true)
  b:SetScript("OnMouseWheel",function(_,d) scroll(-3*d) end)
  rows[i]=b
@@ -166,7 +173,7 @@ board:SetScript("OnMouseDown",function(_,button)
  else
   for i,b in ipairs(a.data.bosses) do consider(i,b[2],b[3]) end
  end
- if index then a.endJoin() a.index=index a.refresh() a.tick() end
+ if index then a.endJoin() a.manual=true a.index=index a.refresh() a.tick() end
 end)
 local function place(t,u,v)
  if not u then t:Hide() return end
@@ -182,6 +189,7 @@ function a.showJoin(leg)
  if leg then cursor:Hide() else a.joinHint=nil end
 end
 function a.endJoin()
+ a.manual=false
  a.lastBearing=nil
  a.joining,a.joinHint=false,nil
  a.showJoin(nil)
@@ -293,7 +301,7 @@ end
 local bar=at(CreateFrame("Frame",nil,win),0,0,538,35)
 box(bar,0,0,538,35,c.ink)
 local mini=label(bar,8,0,358,35,"",c.sand,"GameFontHighlightSmall")
-local toggle=button(bar,368,3,79,"Locate",function() a.command("locate") end)
+local toggle=button(bar,368,3,79,"Locate",a.clickLocate)
 button(bar,452,3,80,"Atlas",function() a.command("overlay") end)
 bar:Hide()
 button(chrome,147,10,73,"Overlay",function() a.command("overlay") end)
