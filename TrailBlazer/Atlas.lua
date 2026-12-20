@@ -182,6 +182,7 @@ function a.showJoin(leg)
  if leg then cursor:Hide() else a.joinHint=nil end
 end
 function a.endJoin()
+ a.lastBearing=nil
  a.joining,a.joinHint=false,nil
  a.showJoin(nil)
 end
@@ -189,7 +190,7 @@ function a.startJoin()
  a.endJoin()
  a.joining=a.points~=nil
 end
-function a.updatePins(id,u,v,sigma)
+function a.updatePins(id,u,v,sigma,age)
  locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
  if not win:IsShown() then return end
  for _,t in ipairs(pins) do t:Hide() end
@@ -207,6 +208,7 @@ function a.updatePins(id,u,v,sigma)
   end
  end
  pins[41]=pins[41] or pin({.54,1,.38},9)
+ pins[41]:SetAlpha(age and .55 or 1)
  a.paint(pins[41],sigma and {1,.87,.17} or {.54,1,.38})
  place(pins[41],u,v)
 end

@@ -3,6 +3,7 @@ local dl=a.DungeonLocator
 local last,x,y
 function a.resetFix()
  last,x,y=nil,nil,nil
+ a.lastBearing=nil
 end
 function a.release()
  dl.Stop()
@@ -49,13 +50,18 @@ function a.position(id)
  end
  if not dl.IsRunning() or not last then return end
  local age=GetTime()-last.t
- if age>2 then a.resetFix() return end
+ if age>5 then a.resetFix() return end
+ if age>=.6 then
+  -- Keep the last measured point separate from prediction and progress.
+  x,y=last.u,last.v
+  return x,y,"Last known",nil,nil,last.sigma,age
+ end
  local speed=a.read(GetUnitSpeed,"player")
  local dt=a.number(speed) and speed>0 and math.min(age,.5) or 0
  local tx,ty=last.u+dt*last.dx,last.v+dt*last.dy
  if x and (tx-x)^2+(ty-y)^2<625 then
   x,y=x+.55*(tx-x),y+.55*(ty-y)
  else x,y=tx,ty end
- if last.stable and age<.6 then return x,y,"Estimated",last.u,last.v,last.sigma end
+ if last.stable then return x,y,"Estimated",last.u,last.v,last.sigma end
  return x,y,"Estimated",nil,nil,last.sigma
 end

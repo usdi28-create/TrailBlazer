@@ -468,8 +468,8 @@ local function solve(now, v)
     -- nothing new since the last such solve (the camera did not move, no further marker read) - the same readings give the same
     -- answer, so no solve at all
     if now - (DL.edgeSolvedAt or 0) < SOLVE_EVERY_EDGE then return end
-    if lastEdge.epoch == moveEpoch and nOn + nEdge <= lastEdge.n + 2 then
-      if fix and lastEdge.ok then fix.t = now end -- nothing moved: the last place still holds
+    if lastEdge.epoch == moveEpoch and nOn + nEdge <= lastEdge.n + 2 and now-(DL.edgeSolvedAt or 0)<1.2 then
+      -- Avoid refreshing a timestamp without a new solve.
       stats.why = "steady"; return
     end
     lastEdge.epoch, lastEdge.n, lastEdge.ok = moveEpoch, nOn + nEdge, false
@@ -573,6 +573,9 @@ local clampRun = 0
 -- the camera looks down so steeply that every marker is at the edge AND no place came for a while (6.17.0-beta18: edge readings give
 -- one too, so the note only shows when they do not)
 -- seconds since the place was last confirmed: a new solve, or (6.17.0-beta24) nothing moved since the last one - nil without a place
+function DL.CameraYaw()
+  if running and cam and fix and GetTime()-fix.t<.6 and FLT.number(cam.yaw) then return cam.yaw end
+end
 function DL.FixAge() if running and fix then return GetTime() - fix.t end end
 function DL.Paused() return running and paused end -- resting in combat (beta6)
 function DL._stats() return stats end -- tests

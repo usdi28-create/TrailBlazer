@@ -85,7 +85,7 @@ function a.probe()
  local stats=a.DungeonLocator._stats()
  print(("TrailBlazer • locator %s • readings %d • solves %d • rejects %d"):format(
   a.DungeonLocator.IsRunning() and "on" or "off",stats.reads,stats.solves,stats.rejected))
- print("TrailBlazer • "..a.DungeonLocator.Report())
+ print("TrailBlazer • "..a.DungeonLocator.Report().." • arrow "..(a.arrowMode or "off"))
  local build=GetBuildInfo and select(2,GetBuildInfo())
  print("TrailBlazer • build "..tostring(build or "?").." • instance "..value(id).." • UI map "..value(map))
  print("North "..value(n).."  West "..value(w).."  Z "..value(z).."  World "..value(m).."  Map XY "..(a.number(x) and a.number(y) and ("%.2f %.2f"):format(100*x,100*y) or "n/a"))

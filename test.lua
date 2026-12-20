@@ -186,9 +186,28 @@ print("Simulated fix",x,y,src,gu,gv,sigma,dl._stats().why)
 assert(src=="Estimated" and gu and math.abs(gu+camera[2]-dl.C)<1 and math.abs(gv+camera[1]-dl.C)<1)
 a.tick()
 assert(a.index==2)
-now=now+2.1
+local originalFacing=GetPlayerFacing
+GetPlayerFacing=function() return secret end
+a.tick()
+assert(a.guide.visible and a.arrowMode=="Camera" and a.message.text:find("Camera"))
+GetPlayerFacing=function() error("restricted") end
+a.tick()
+assert(not a.reported and a.arrowMode=="Camera")
+now=now+.8
+a.tick()
+assert(a.index==2 and a.guide.visible and a.arrowMode=="Last • Camera" and not lines[1].visible)
+assert(a.status.text:find("Last known") and not select(4,a.position(389)))
+now=now+1.3
+a.tick()
+assert(a.position(389) and not a.guide.visible and a.index==2)
+now=now+3.1
 a.tick()
 assert(not a.position(389) and not a.guide.visible)
+for i=1,350 do cycle() end
+a.tick()
+assert(a.guide.visible and a.arrowMode=="Camera" and a.index==2)
+GetPlayerFacing=originalFacing
+print("Passed restricted facing, held arrow, marker expiry and reacquisition")
 pin=99999
 cycle()
 assert(pin==99999 and not dl.IsRunning() and SuperTrackedFrame.alpha==.7)
@@ -317,3 +336,14 @@ local sample={{x=-20,y=-20},{x=20,y=20},{x=-20,y=20},{x=20,y=-20}}
 assert(a.nearestLeg(sample,C,C).gap==0)
 assert(not a.reported)
 print("Passed RFC field coordinates, route rejoin, manual controls and crossings")
+
+local savedFacing=GetPlayerFacing
+GetPlayerFacing=nil
+rotate=true
+atRFC(16811,17360)
+cmd("rejoin")
+assert(a.guide.visible and a.arrowMode=="North up" and not lines[1].visible)
+GetPlayerFacing=savedFacing
+a.tick()
+assert(a.arrowMode=="Player" and not a.reported)
+print("Passed north-up fallback and restoration of player facing")

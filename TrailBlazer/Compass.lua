@@ -36,6 +36,7 @@ local function hideMap()
 end
 addon.hideLine=hideMap
 function addon.hideNavigation()
+    addon.arrowMode=nil
     addon.cancelRoute()
     guide:Hide()
     hideMap()
@@ -100,7 +101,7 @@ local function drawMap(east,north,yards,facing,route)
 end
 
 local function drawArrow(east,north,yards,facing)
-    if not facing then return guide:Hide() end
+
     local c,s=math.cos(facing),math.sin(facing)
     local x,y=east*c+north*s,north*c-east*s
     local tx,ty=26*x,26*y+10
@@ -113,9 +114,21 @@ end
 
 
 addon.guide=guide
-function addon.point(east,north,yards,route)
- local facing=GetPlayerFacing and GetPlayerFacing()
- if issecretvalue and issecretvalue(facing) then facing=nil end
- if addon.db.line then drawMap(east,north,yards,facing,route) else hideMap() end
- drawArrow(east,north,yards,facing)
+-- Camera yaw is measured from north toward west, like player facing.
+-- Never rotate a character-oriented minimap by the camera heading.
+function addon.point(east,north,yards,route,held)
+ local facing=addon.read(GetPlayerFacing)
+ if not addon.number(facing) then facing=nil end
+ local heading,reference=facing,"Player"
+ if held then
+  heading,reference=held.heading,"Last • "..held.reference
+ elseif not facing then
+  heading=addon.DungeonLocator.CameraYaw()
+  reference=heading and "Camera" or "North up"
+ end
+ addon.arrowMode=reference
+ guide:SetAlpha(held and .55 or 1)
+ drawArrow(east,north,yards,heading or 0)
+ if addon.db.line and not held then drawMap(east,north,yards,facing,route) else hideMap() end
+ return reference,heading or 0
 end

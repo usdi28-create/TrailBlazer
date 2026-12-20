@@ -46,11 +46,12 @@ local function tick()
    say(name.." • "..a.alias.." opens the atlas.")
   elseif id then say("Open the atlas to choose the correct wing.") end
  end
- local u,v,source,gu,gv,sigma=a.position(id)
- a.updatePins(id,u,v,sigma)
+ local u,v,source,gu,gv,sigma,age=a.position(id)
+ a.updatePins(id,u,v,sigma,age)
  local status
  if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
  elseif id~=a.data.map then status="Preview • select the current instance or wing"
+ elseif age then status=("|cffffdc62Last known • %.1f s ago • reacquiring|r"):format(age)
  elseif sigma then status=("|cffffdc62Estimated • %.0f, %.0f • uncertainty %.1f yd|r"):format(u,v,sigma)
  elseif u then status=("|cff89ff60Live • %s • %.0f, %.0f|r"):format(source,u,v)
  elseif a.DungeonLocator.IsRunning() then
@@ -64,7 +65,7 @@ local function tick()
   return
  end
  a.hud:Show()
- local route,mode
+ local route,mode,held
  if a.following then
   a.target:SetText(a.selected)
   if gu and a.points then
@@ -77,7 +78,15 @@ local function tick()
    else index,route,mode=a.follow(a.points,gu,gv,a.index) end
    if sigma then mode=mode:gsub("Live","Estimated") end
    if index~=a.index then a.index=index a.refresh() end
-  else a.showJoin(nil) mode=status end
+   a.lastBearing=route and sigma and {route=route,index=a.index,time=GetTime()} or nil
+  elseif age and age<2 and a.lastBearing and a.lastBearing.index==a.index
+    and not a.joining and GetTime()-a.lastBearing.time<2 then
+   route,held,mode=a.lastBearing.route,a.lastBearing,"Last"
+  else
+   a.lastBearing=nil
+   a.showJoin(nil)
+   mode=status
+  end
   if a.points and not a.joining then mode=mode.." • "..a.index.."/"..#a.points end
  elseif id or IsInInstance() then
   a.target:SetText("Outdoor navigation")
@@ -95,7 +104,12 @@ local function tick()
   end
  end
  if route then
-  a.point(route.east,route.north,route.yards,route.points and route or nil)
+  local reference,heading=a.point(route.east,route.north,route.yards,route.points and route or nil,held)
+  if a.following then
+   if a.lastBearing and not held then a.lastBearing.heading,a.lastBearing.reference=heading,reference end
+   local label=held and reference or ((sigma and "Est." or "Live").." • "..reference)
+   mode=label.." • "..a.index.."/"..#a.points
+  end
  elseif mode~="Planning" then a.hideNavigation()
  else a.guide:Hide() a.hideLine() end
  a.message:SetText(mode)
@@ -191,6 +205,7 @@ function a.command(msg)
  elseif cmd=="follow" then
   if not a.points then say("Boss locations only. Use Back and Next.") return end
   if a.instance()~=a.data.map then say("Enter the selected instance to follow this route.") return end
+  a.lastBearing=nil
   a.following=not a.following
   if not a.following then a.showJoin(nil) a.refresh() end
   say(a.following and "Following segment" or "Segment paused")
