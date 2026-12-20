@@ -24,15 +24,16 @@ local function accept(u,v,z,sigma)
  end
  last=p
 end
-function a.locate()
+function a.locate(allowQuest)
  if dl.IsRunning() then a.release() return "Locator off" end
  if a.instance()~=a.data.map then return "Open your current instance first." end
  if a.unit("player",a.data.map) then return "Live coordinates available." end
  a.showAtlas()
  local b=a.data.bounds
- if not a.read(dl.Start,a.data.map,accept,(b[1]+b[3])/2,(b[2]+b[4])/2) then
+ local started,reason=dl.Start(a.data.map,accept,(b[1]+b[3])/2,(b[2]+b[4])/2,allowQuest)
+ if not started then
   a.release()
-  return "Tracker busy or unsupported. Check tracked quests and pins."
+  return reason
  end
  return "Estimating position • close atlas to release tracking."
 end

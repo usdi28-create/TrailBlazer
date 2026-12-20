@@ -75,21 +75,62 @@ local function pinType()
   return (Enum and Enum.SuperTrackingMapPinType and Enum.SuperTrackingMapPinType.TaxiNode) or 2
 end
 
-function DL.Available()
-  return type(C_SuperTrack) == "table" and type(C_SuperTrack.SetSuperTrackedMapPin) == "function"
-    and type(C_Navigation) == "table" and type(C_Navigation.GetFrame) == "function" and FLT.DUNGEON_ANCHORS ~= nil
-    and WorldFrame ~= nil
+-- A selected quest can remain in the log when navigation is inactive.
+-- Borrow active quest navigation only on an explicit per-session request.
+local borrowed,stage,inactiveQuest
+local function checkAPI()
+  if not WorldFrame then return "WorldFrame unavailable" end
+  if not FLT.DUNGEON_ANCHORS then return "Missing flight node data" end
+  if not C_Navigation or type(C_Navigation.GetFrame)~="function" then return "Missing C_Navigation.GetFrame" end
+  for _,key in ipairs({"SetSuperTrackedMapPin","GetSuperTrackedMapPin","ClearSuperTrackedMapPin"}) do
+    if not C_SuperTrack or type(C_SuperTrack[key])~="function" then return "Missing C_SuperTrack."..key end
+  end
 end
-
-
--- Only borrow an idle tracker. Never clear or reinstate a different selection.
-local function availableFor(expected)
+local function query(key,...)
+  stage=key
+  local x,y=C_SuperTrack[key](...)
+  if issecretvalue and (issecretvalue(x) or issecretvalue(y)) then error("restricted") end
+  return x,y
+end
+local function owns(id)
+  local kind,n=query("GetSuperTrackedMapPin")
+  return id and kind==pinType() and n==id
+end
+local function inspect(expected,allowQuest)
   local st=C_SuperTrack
-  local kind,id=st.GetSuperTrackedMapPin()
-  local quest=st.GetSuperTrackedQuestID()
-  if (quest and quest~=0) or st.IsSuperTrackingUserWaypoint() then return false end
-  if expected then return kind==pinType() and id==expected end
-  return (not id or id==0) and (not st.GetHighestPrioritySuperTrackingType or not st.GetHighestPrioritySuperTrackingType())
+  local kind,id=query("GetSuperTrackedMapPin")
+  if expected then
+    if kind~=pinType() or id~=expected then return "Navigation pin changed or rejected" end
+  elseif id and id~=0 then return "Map pin active • finish that route first" end
+  local active
+  if st.IsSuperTrackingAnything then active=query("IsSuperTrackingAnything") end
+  if st.IsSuperTrackingUserWaypoint and query("IsSuperTrackingUserWaypoint") then return "User waypoint active" end
+  if st.IsSuperTrackingCorpse and query("IsSuperTrackingCorpse") then return "Corpse navigation active" end
+  local priority=st.GetHighestPrioritySuperTrackingType and query("GetHighestPrioritySuperTrackingType")
+  local types=Enum and Enum.SuperTrackingType or {}
+  local quest=st.GetSuperTrackedQuestID and query("GetSuperTrackedQuestID")
+  if not expected and active==false then return nil,nil,quest end
+  if priority~=nil and priority~=false and priority~=(types.Quest or 0)
+      and not (expected and priority==(types.MapPin or 6)) then
+    return "Other navigation active • type "..tostring(priority)
+  end
+  if quest and quest~=0 and quest~=borrowed and not (expected and quest==inactiveQuest) then
+    if not expected and allowQuest and st.SetSuperTrackedQuestID and (priority==nil or priority==(types.Quest or 0)) then
+      return nil,quest
+    end
+    return "Quest "..quest.." active • "..FLT.alias.." locate borrow to pause it temporarily"
+  end
+  if expected then
+    if priority==(types.Quest or 0) then return "Quest navigation took priority" end
+  elseif active or priority or (active==nil and not st.GetHighestPrioritySuperTrackingType
+      and not (st.GetSuperTrackedQuestID and st.IsSuperTrackingUserWaypoint)) then
+    return "Cannot confirm idle navigation"
+  end
+end
+function DL.Report()
+  if running then return stats.why end
+  local ok,reason=pcall(function() return checkAPI() or inspect(nil) end)
+  return (DL.reason or "Off").." • now "..(ok and (reason or "idle") or ("blocked at "..tostring(stage)))
 end
 function DL.IsRunning() return running end
 -- the instance map ID we are in (nil outside instances)
@@ -504,6 +545,7 @@ local function switchTo(i, now)
   current, switchedAt, switchedFrames = i, now, 0
 
   local id=anchors[i].id
+  stage="SetSuperTrackedMapPin"
   C_SuperTrack.SetSuperTrackedMapPin(pinType(),id)
   saved=id
 end
@@ -545,12 +587,14 @@ end
 
 
 local function update()
-  if InCombatLockdown() or DL.InstanceMap()~=mapId or not FLT.win:IsShown()
-    or not availableFor(saved) then DL.Stop(); return end
+  if InCombatLockdown() or DL.InstanceMap()~=mapId or not FLT.win:IsShown() then DL.Stop(); return end
+  local reason=inspect(saved)
+  if reason then DL.Stop(reason); return end
+  stage="navigation sampling"
   step(GetTime())
 end
 driver:SetScript("OnUpdate",function()
-  if not pcall(update) then DL.Stop() end
+  if not pcall(update) then DL.Stop("Blocked at "..tostring(stage)) end
 end)
 local motion = CreateFrame("Frame")
 motion:RegisterEvent("PLAYER_STARTED_MOVING")
@@ -565,20 +609,23 @@ end)
 
 -- start for the instance map id with cb(u, v, z, sigma) on every new position; false when it cannot run
 
-function DL.Start(id,cb,centerU,centerV)
-  if not DL.Available() or InCombatLockdown() or not C_SuperTrack.ClearSuperTrackedMapPin
-    or not availableFor(nil) then return false end
-  if DL.InstanceMap() ~= id then return false end
-  local ids = FLT.DUNGEON_ANCHORS.maps[id]
-  if not ids or #ids < MIN_READ then return false end
-  if running and mapId == id then onFix = cb; return true end
-  if running then DL.Stop() end
+local function start(id,cb,centerU,centerV,allowQuest)
+  local missing=checkAPI()
+  if missing then return false,missing end
+  if InCombatLockdown() then return false,"Combat" end
+  if DL.InstanceMap()~=id then return false,"Wrong instance" end
+  local ids=FLT.DUNGEON_ANCHORS.maps[id]
+  if not ids then return false,"No flight nodes for this map" end
+  local reason,quest,dormant=inspect(nil,allowQuest)
+  if reason then return false,reason end
   anchors = {}
   for _, nid in ipairs(ids) do
     local n = FLT.DUNGEON_ANCHORS.nodes[nid]
     if n then anchors[#anchors + 1] = { id = nid, x = n[1], y = n[2], z = n[3] } end
   end
-  if #anchors < MIN_READ then return false end
+  if #anchors < MIN_READ then return false,"Too few flight nodes" end
+  borrowed,inactiveQuest=quest,dormant
+  for k in pairs(stats) do stats[k]=k=="why" and "waiting" or 0 end
 
   DL.center={DL.C-centerV, DL.C-centerU, 0}
   running, mapId, onFix, fix, cam = true, id, cb, nil, nil
@@ -590,7 +637,8 @@ function DL.Start(id,cb,centerU,centerV)
   room.lo, room.hi = nil, nil
   DL.startedAt = now
   switchTo(1, now)
-  if SuperTrackedFrame and SuperTrackedFrame.GetAlpha and SuperTrackedFrame.SetAlpha and availableFor(saved) then
+  if SuperTrackedFrame and SuperTrackedFrame.GetAlpha and SuperTrackedFrame.SetAlpha and owns(saved) then
+    stage="navigation marker"
     markerFrame=SuperTrackedFrame
     markerAlpha=markerFrame:GetAlpha()
     if markerAlpha then markerFrame:SetAlpha(0) end
@@ -599,15 +647,34 @@ function DL.Start(id,cb,centerU,centerV)
   return true
 end
 
-function DL.Stop()
+function DL.Start(...)
+  if running then return true end
+  DL.reason=nil
+  stage="startup"
+  local ok,started,reason=pcall(start,...)
+  if ok and started then return true end
+  DL.reason=reason or ("Blocked at "..tostring(stage))
+  DL.Stop(DL.reason)
+  return false,DL.reason
+end
+
+function DL.Stop(reason)
   if not running then return end
+  DL.reason=reason or "Stopped"
   running,onFix=false,nil
   driver:Hide()
-  local last=saved
-  saved=nil
-  pcall(function()
-    if last and availableFor(last) then C_SuperTrack.ClearSuperTrackedMapPin() end
+  local last,quest=saved,borrowed
+  saved,borrowed,inactiveQuest=nil,nil,nil
+  local ok=pcall(function()
+    if last and owns(last) then
+      C_SuperTrack.ClearSuperTrackedMapPin()
+      if quest then
+        local busy,_,existing=inspect(nil)
+        if not busy and (not existing or existing==0) then C_SuperTrack.SetSuperTrackedQuestID(quest) end
+      end
+    end
   end)
+  if not ok then DL.reason="Could not release tracking • check selection" end
   pcall(function()
     if markerFrame and markerAlpha and markerFrame:GetAlpha()==0 then markerFrame:SetAlpha(markerAlpha) end
   end)

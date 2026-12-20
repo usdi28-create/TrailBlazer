@@ -52,6 +52,7 @@ local function tick()
  elseif u then status=("|cff89ff60Live • %s • %.0f, %.0f|r"):format(source,u,v)
  elseif a.DungeonLocator.IsRunning() then
   status="|cffff9977Finding position • hold still and tilt toward the horizon|r"
+ elseif a.DungeonLocator.reason and a.DungeonLocator.reason~="Stopped" then status="|cffff8176"..a.DungeonLocator.reason.."|r"
  else status="|cffff8176Position unavailable|r • try Locate or use Back / Next" end
  a.status:SetText(status)
  a.compactStatus(status)
@@ -113,7 +114,7 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
- if cmd=="locate" then say(a.locate())
+ if cmd=="locate" then say(a.locate(arg=="borrow"))
  elseif cmd=="overlay" then a.compact=not a.compact a.open() return
  elseif cmd=="scale" or cmd=="opacity" then
   local n=tonumber(arg)

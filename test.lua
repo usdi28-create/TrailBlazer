@@ -205,3 +205,48 @@ cmd("overlay") assert(a.compact) cmd("atlas") assert(not a.compact)
 cmd("scale 85") cmd("opacity 70")
 assert(a.db.scale==.85 and a.db.opacity==.7 and not a.reported)
 print("Passed simulated camera, progression, expiry, tracking ownership and overlay settings")
+
+-- Reproduce zero-reading startup failures and verify individual diagnoses.
+local st=C_SuperTrack
+local active=false
+st.IsSuperTrackingAnything=function() return active or pin~=nil end
+st.GetHighestPrioritySuperTrackingType=function()
+ if pin then return 6 end
+ if quest~=0 then return 0 end
+end
+local setPin=st.SetSuperTrackedMapPin
+st.SetSuperTrackedQuestID=function(q) quest=q active=true end
+st.SetSuperTrackedMapPin=function(k,v) setPin(k,v) quest=0 active=false end
+quest,active=25,true
+cmd("locate")
+assert(not pin and dl.Report():find("Quest 25"))
+cmd("locate borrow")
+cycle()
+assert(pin and quest==0 and dl.IsRunning())
+cmd("locate")
+assert(not pin and quest==25)
+cmd("locate borrow")
+pin=888
+cycle()
+assert(not dl.IsRunning() and pin==888 and quest==0)
+pin=nil
+st.SetSuperTrackedMapPin=setPin
+quest,active=99,false
+cmd("locate")
+cycle()
+assert(pin and dl.IsRunning())
+cmd("locate")
+assert(not pin and quest==99)
+quest=0
+st.IsSuperTrackingUserWaypoint=nil
+cmd("locate")
+assert(pin)
+cmd("locate")
+st.GetSuperTrackedMapPin=nil
+cmd("locate")
+assert(not pin and dl.Report():find("Missing C_SuperTrack.GetSuperTrackedMapPin"))
+st.GetSuperTrackedMapPin=function() error("restricted") end
+cmd("locate")
+assert(not pin and dl.Report():find("Blocked at GetSuperTrackedMapPin"))
+assert(not a.reported)
+print("Passed idle, quest borrowing, handoff, missing API and blocked API tests")
