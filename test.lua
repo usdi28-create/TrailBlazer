@@ -14,6 +14,7 @@ local function frame()
  function f:GetHeight() return 200 end
  function f:SetStartPoint(_,_,x,y) self.x,self.y=x,y end
  function f:SetEndPoint(_,_,x,y) self.u,self.v=x,y end
+ function f:SetAlpha(v) self.alpha=v end
  function f:SetText(t) self.text=t end
  function f:CreateLine()
   local l=frame()
@@ -190,19 +191,21 @@ local originalFacing=GetPlayerFacing
 GetPlayerFacing=function() return secret end
 a.tick()
 assert(a.guide.visible and a.arrowMode=="Camera" and a.message.text:find("Camera"))
+assert(a.playerMarker.visible and a.playerMarker.north>.99)
 GetPlayerFacing=function() error("restricted") end
 a.tick()
 assert(not a.reported and a.arrowMode=="Camera")
 now=now+.8
 a.tick()
 assert(a.index==2 and a.guide.visible and a.arrowMode=="Last • Camera" and not lines[1].visible)
+assert(a.playerMarker.visible and a.playerMarker.alpha==.55 and a.playerMarker.north>.99)
 assert(a.status.text:find("Last known") and not select(4,a.position(389)))
 now=now+1.3
 a.tick()
 assert(a.position(389) and not a.guide.visible and a.index==2)
 now=now+3.1
 a.tick()
-assert(not a.position(389) and not a.guide.visible)
+assert(not a.position(389) and not a.guide.visible and not a.playerMarker.visible)
 for i=1,350 do cycle() end
 a.tick()
 assert(a.guide.visible and a.arrowMode=="Camera" and a.index==2)
@@ -448,3 +451,26 @@ launcher.scripts.OnDragStop()
 assert(math.abs(a.db.buttonAngle-math.pi/2)<.001 and not launcher.scripts.OnUpdate)
 assert(not a.reported)
 print("Passed minimap clicks and drag, automatic entry, wing resolution, Locate and automatic rejoin")
+
+local player,target=a.playerMarker,a.checkpointMarker
+local saved=GetPlayerFacing
+for i,expected in ipairs({{0,1},{-1,0},{0,-1},{1,0}}) do
+ GetPlayerFacing=function() return (i-1)*math.pi/2 end
+ a.tick()
+ assert(player.visible and player.alpha==1)
+ assert(math.abs(player.east-expected[1])<.001 and math.abs(player.north-expected[2])<.001)
+end
+GetPlayerFacing=nil
+a.tick()
+assert(player.visible and not player.north and not player.east)
+GetPlayerFacing=saved
+a.index=1
+a.refresh()
+assert(target.visible and target.east>.95 and target.north<0)
+a.index=#a.points
+a.refresh()
+assert(target.east<0 and target.north>0)
+combat=true
+a.tick()
+assert(not player.visible and not a.reported)
+print("Passed player headings, camera fallback, stale marker, expiry, checkpoint direction and combat cleanup")

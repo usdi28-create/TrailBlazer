@@ -116,7 +116,65 @@ local function pin(color,size)
  t:Hide()
  return t
 end
-local cursor=pin(c.ochre,13)
+-- North-up markers use board coordinates. The dark stroke separates
+-- the turquoise player arrow from the route even at small UI scales.
+local function arrow(color,size,player)
+ local f=CreateFrame("Frame",nil,board)
+ f:SetSize(26,26)
+ f:EnableMouse(false)
+ f:Hide()
+ local strokes={}
+ for i=1,4 do
+  local edge=f:CreateLine(nil,"BACKGROUND")
+  local fill=f:CreateLine(nil,"ARTWORK")
+  edge:SetThickness(player and 7 or 6)
+  fill:SetThickness(player and 4 or 3)
+  a.paint(edge,c.ink)
+  a.paint(fill,color)
+  strokes[i]={edge,fill}
+ end
+ local function stroke(i,x,y,u,v)
+  for _,line in ipairs(strokes[i]) do
+   line:SetStartPoint("CENTER",f,x,y)
+   line:SetEndPoint("CENTER",f,u,v)
+   line:Show()
+  end
+ end
+ function f:orient(east,north)
+  local len=math.sqrt(east*east+north*north)
+  if len<.00001 then
+   -- Unknown facing or a boss-only map. Do not suggest a false direction.
+   local r=size*.62
+   stroke(1,0,r,r,0)
+   stroke(2,r,0,0,-r)
+   stroke(3,0,-r,-r,0)
+   stroke(4,-r,0,0,r)
+   self.east,self.north=nil,nil
+   return
+  end
+  east,north=east/len,north/len
+  self.east,self.north=east,north
+  local x,y=size*east,size*north
+  local lx,ly=-.65*x-.72*y,-.65*y+.72*x
+  local rx,ry=-.65*x+.72*y,-.65*y-.72*x
+  stroke(1,lx,ly,x,y)
+  stroke(2,rx,ry,x,y)
+  if player then
+   stroke(3,lx,ly,-.25*x,-.25*y)
+   stroke(4,rx,ry,-.25*x,-.25*y)
+  else
+   for i=3,4 do for _,line in ipairs(strokes[i]) do line:Hide() end end
+  end
+ end
+ if player then
+  local core=box(f,11,11,4,4,c.sand,"OVERLAY")
+  function f:estimate(estimated) a.paint(core,estimated and c.ochre or c.sand) end
+ end
+ return f
+end
+local cursor=arrow(c.ochre,7,false)
+local player=arrow(c.turquoise,11,true)
+a.playerMarker,a.checkpointMarker=player,cursor
 local entry=pin(c.sand,7)
 local function xy(u,v)
  local x,y,r,b=unpack(a.data.bounds)
@@ -201,7 +259,8 @@ end
 function a.updatePins(id,u,v,sigma,age)
  locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or a.DungeonLocator.Paused() and "Paused" or "Locate")
  if not win:IsShown() then return end
- for _,t in ipairs(pins) do t:Hide() end
+ player:Hide()
+ for _,t in pairs(pins) do t:Hide() end
  if not u then a.showJoin(nil) end
  if id~=a.data.map or InCombatLockdown() then return end
  local raid=IsInRaid()
@@ -215,10 +274,16 @@ function a.updatePins(id,u,v,sigma,age)
    end
   end
  end
- pins[41]=pins[41] or pin({.54,1,.38},9)
- pins[41]:SetAlpha(age and .55 or 1)
- a.paint(pins[41],sigma and {1,.87,.17} or {.54,1,.38})
- place(pins[41],u,v)
+ if not u then player:orient(0,0) return end
+ if not age then
+  local yaw=a.read(GetPlayerFacing)
+  if not a.number(yaw) then yaw=a.DungeonLocator.CameraYaw() end
+  if a.number(yaw) then player:orient(-math.sin(yaw),math.cos(yaw))
+  else player:orient(0,0) end
+ end
+ player:SetAlpha(age and .55 or 1)
+ player:estimate(sigma~=nil)
+ place(player,u,v)
 end
 function a.refresh()
  local d=a.data
@@ -271,6 +336,9 @@ function a.refresh()
  local boss=d.bosses[a.index]
  if p then
   local u,v=51200/3-p.y,51200/3-p.x
+  local from,to=p,a.points[a.index+1]
+  if not to then from,to=a.points[a.index-1],p end
+  cursor:orient(from.y-to.y,to.x-from.x)
   place(cursor,u,v)
   if a.joining and a.following then cursor:Hide() end
   local near,dist="",math.huge
@@ -279,8 +347,9 @@ function a.refresh()
    if r<dist then dist,near=r,b[1] end
   end
   note:SetText(("Segment %d/%d   •   Point %d/%d%s\n%s"):format(a.branch,#d.routes,a.index,#a.points,
-   (a.reversed and "   •   Reverse" or "")..(d.routes.approx and "   •   Approximate" or ""),dist<1600 and ("Near "..near) or "Gold = checkpoint    Green = you    Blue = group"))
+   (a.reversed and "   •   Reverse" or "")..(d.routes.approx and "   •   Approximate" or ""),dist<1600 and ("Near "..near) or "Gold = checkpoint    Turquoise = you    Blue = group"))
  else
+  cursor:orient(0,0)
   place(cursor,boss and boss[2],boss and boss[3])
   note:SetText(("Boss %d/%d   •   %s\nLocations only • no walking path"):format(a.index,#d.bosses,boss and boss[1] or "Unknown"))
  end
