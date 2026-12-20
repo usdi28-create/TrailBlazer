@@ -1,0 +1,207 @@
+local _,a=...
+local f=CreateFrame("Frame")
+local previous,elapsed=nil,0
+local function say(s) print("|cff57e6d5TrailBlazer|r • "..s) end
+local function stop()
+ a.db.queue={}
+ a.following=false
+ a.hideNavigation()
+ a.hud:Hide()
+end
+local function progress(delta)
+ local n=a.points and #a.points or #a.data.bosses
+ a.index=math.max(1,math.min(n,a.index+delta))
+ a.refresh()
+end
+local function tick()
+ if not a.db then return end
+ local db=a.db
+ if InCombatLockdown() then
+  a.hideNavigation()
+  a.updatePins(nil)
+  a.status:SetText("Position paused during combat")
+  a.message:SetText("Paused during combat")
+  return
+ end
+ local id=a.instance()
+ if id~=previous then
+  previous=id
+  a.hideNavigation()
+  a.following=false
+  local name=a.detect(id)
+  if name then
+   a.select(name)
+   if id==389 and db.queue[1] and db.queue[1].rfc then
+    table.remove(db.queue,1)
+    a.following=true
+    a.showAtlas()
+   end
+   say(name.." • "..a.alias.." opens the atlas.")
+  elseif id then say("Open the atlas to choose the correct wing.") end
+ end
+ local u,v,z,source
+ if id and id==a.data.map then u,v,z,source=a.unit("player",id) end
+ a.updatePins(id,u,v)
+ local status
+ if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
+ elseif id~=a.data.map then status="Preview • select the current instance or wing"
+ elseif not u then status="Position unavailable • use Back and Next for manual progress"
+ else status=("Live 2D • %s • %.0f, %.0f • floors unverified"):format(source,u,v) end
+ a.status:SetText(status)
+ if not (a.following or db.queue[1]) then
+  if a.hud:IsShown() then a.hideNavigation() a.hud:Hide() end
+  return
+ end
+ a.hud:Show()
+ local route,mode
+ if a.following then
+  a.target:SetText(a.selected)
+  if u and a.points then
+   local index
+   index,route,mode=a.follow(a.points,u,v,a.index)
+   if index~=a.index then a.index=index a.refresh() end
+  else mode=status end
+  if a.points then mode=mode.." • "..a.index.."/"..#a.points end
+ elseif id or IsInInstance() then
+  a.target:SetText("Outdoor navigation")
+  mode="Paused in instance"
+ else
+  local goal=db.queue[1]
+  a.target:SetText(goal.name)
+  route,mode=a.outdoor(goal)
+  if mode=="Arrived" then
+   if goal.rfc then mode="Enter Ragefire Chasm"
+   else
+    table.remove(db.queue,1)
+    say("Arrived • "..goal.name)
+   end
+  end
+ end
+ if route then
+  a.point(route.east,route.north,route.yards,route.points and route or nil)
+ elseif mode~="Planning" then a.hideNavigation()
+ else a.guide:Hide() a.hideLine() end
+ a.message:SetText(mode)
+end
+function a.tick()
+ local ok,err=pcall(tick)
+ if not ok then
+  a.hideNavigation()
+  a.status:SetText("Navigation paused • "..a.alias.." probe for diagnostics")
+  if not a.reported then say("Navigation error: "..tostring(err)) a.reported=true end
+ end
+end
+local function waypoint(map,x,y,name,add,rfc)
+ if not add then stop() end
+ table.insert(a.db.queue,{map=map,x=x/100,y=y/100,name=name,rfc=rfc})
+ a.following=false
+ a.win:Hide()
+ say(("Queued %s • %d stop(s)"):format(name,#a.db.queue))
+end
+function a.command(msg)
+ if not a.db then return end
+ local cmd,arg=msg:lower():match("^%s*(%S*)%s*(.-)%s*$")
+ if cmd=="probe" then a.probe() return end
+ if cmd=="stop" then stop() say("Navigation stopped.") return end
+ if InCombatLockdown() then say("Wait until combat ends.") return end
+ if cmd=="" then
+  if a.win:IsShown() then a.win:Hide() else a.open() end
+  return
+ elseif cmd=="rfc" then
+  if a.instance()==389 then a.select("Ragefire Chasm") a.following=true a.open() return end
+  waypoint(1454,53,48.9,"Ragefire • Orgrimmar",false,true)
+ elseif cmd=="go" or cmd=="add" then
+  local x,y=arg:match("^([%d.]+)[,%s]+([%d.]+)$")
+  x,y=tonumber(x),tonumber(y)
+  local id=a.read(C_Map.GetBestMapForUnit,"player")
+  if not x or not y or x>100 or y>100 or not a.number(id) or IsInInstance() then
+   say("Outside an instance, use "..a.alias.." go 45 62") return
+  end
+  waypoint(id,x,y,("%.1f, %.1f"):format(x,y),cmd=="add")
+ elseif cmd=="line" then a.db.line=not a.db.line a.refresh()
+ elseif cmd=="next" or cmd=="back" then
+  if not a.win:IsShown() and not a.following and cmd=="next" and a.db.queue[1] then
+   table.remove(a.db.queue,1) a.hideNavigation()
+  else progress(cmd=="next" and 1 or -1) end
+ elseif cmd=="reverse" or cmd=="exit" then
+  if not a.points then say("Select a route segment first.") return end
+  if cmd=="reverse" or not a.reversed then
+   local points={}
+   for i=#a.points,1,-1 do points[#points+1]=a.points[i] end
+   a.index=#points-a.index+1
+   a.points=points
+   a.reversed=not a.reversed
+  end
+  a.following=a.instance()==a.data.map
+  a.open()
+  say("Following the selected segment in reverse only leads to an exit if it started there.")
+  return
+ elseif cmd=="boss" then
+  local i=tonumber(arg)
+  local b=i and a.data.bosses[i]
+  if not b then say("Use a boss number shown on the atlas.") return end
+  if a.points then
+   local best=math.huge
+   for j,p in ipairs(a.points) do
+    local dist=(51200/3-p.y-b[2])^2+(51200/3-p.x-b[3])^2
+    if dist<best then best=dist a.index=j end
+   end
+   say(("%s • nearest point on selected segment is %.0f yd away"):format(b[1],math.sqrt(best)))
+  else a.index=i end
+  a.following=false
+  a.open()
+  return
+ elseif cmd=="segment" then
+  if #a.data.routes>0 then a.select(a.selected,a.branch%#a.data.routes+1) end
+ elseif cmd=="follow" then
+  if not a.points then say("Boss locations only. Use Back and Next.") return end
+  if a.instance()~=a.data.map then say("Enter the selected instance to follow this route.") return end
+  a.following=not a.following
+  say(a.following and "Following segment" or "Segment paused")
+ elseif cmd=="atlas" or cmd=="dungeon" or cmd=="raid" then
+  if arg~="" then
+   local found
+   for _,name in ipairs(a.names) do
+    if name:lower():find(arg,1,true) then found=name break end
+   end
+   if not found then say("No matching map.") return end
+   a.select(found)
+  end
+  a.open() return
+ else say(a.alias.." • go X Y / add X Y / rfc / atlas [name] / line / next / stop / probe") return end
+ a.tick()
+end
+f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("PLAYER_REGEN_DISABLED")
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
+f:SetScript("OnEvent",function(_,event)
+ if event=="PLAYER_LOGIN" then
+  TrailBlazerDB=TrailBlazerDB or {queue={},line=true}
+  a.db=TrailBlazerDB
+  a.db.queue=a.db.queue or {}
+  a.select("Ragefire Chasm")
+  say(a.alias.." opens the atlas • "..a.alias.." rfc guides to Ragefire Chasm")
+ end
+ a.tick()
+end)
+f:SetScript("OnUpdate",function(_,dt)
+ elapsed=elapsed+dt
+ if elapsed<.15 or not a.db then return end
+ elapsed=0
+ if a.win:IsShown() or a.hud:IsShown() or a.following or a.db.queue[1] then a.tick() end
+end)
+local taken={}
+for key,v in pairs(_G) do
+ if type(key)=="string" and key:match("^SLASH_.+%d+$") and type(v)=="string" and not (issecretvalue and issecretvalue(v)) then taken[v:lower()]=true end
+end
+local n=0
+for _,alias in ipairs({"/tb","/trailblazer","/tbnav"}) do
+ if not taken[alias] and not (hash_SlashCmdList and hash_SlashCmdList[alias:upper()]) then
+  n=n+1
+  _G["SLASH_TRAILBLAZERFOREVER"..n]=alias
+  a.alias=a.alias or alias
+ end
+end
+a.alias=a.alias or "/trailblazer"
+if n>0 then SlashCmdList.TRAILBLAZERFOREVER=a.command end
