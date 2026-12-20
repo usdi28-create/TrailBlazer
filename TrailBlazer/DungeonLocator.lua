@@ -712,6 +712,7 @@ function DL.Pause()
   DL.Stop("Paused for combat")
   if ok and owned and DL.reason=="Paused for combat" then
     paused=session
+    FLT.testEvent("paused")
   elseif not owned then
     DL.reason="Tracking changed before combat"
   end
@@ -769,6 +770,7 @@ local function update()
   if reason then
     DL.conflicts=(DL.conflicts or 0)+1
     DL.Stop("Tracking changed • "..reason)
+    FLT.testEvent("handoff")
     return
   end
   stage="navigation sampling"
@@ -858,7 +860,9 @@ function DL.Resume(id,cb,u,v)
   if not paused or InCombatLockdown() then return end
   local session=paused
   paused=nil
-  return DL.Start(id,cb,u,v,nil,session)
+  local ok,reason=DL.Start(id,cb,u,v,nil,session)
+  if ok then FLT.testEvent("resumed") end
+  return ok,reason
 end
 
 function DL.Start(...)

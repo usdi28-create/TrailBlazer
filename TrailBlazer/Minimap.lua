@@ -42,6 +42,7 @@ function a.setupLauncher()
  b:SetScript("OnHide",finish)
  b:SetScript("OnShow",place)
  b:SetScript("OnClick",function(_,key)
+  a.testEvent("launcherClick")
   if key=="RightButton" then a.command("atlas") else a.command("map") end
  end)
  b:SetScript("OnEnter",function()

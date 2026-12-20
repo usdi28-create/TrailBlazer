@@ -1,10 +1,10 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 11](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha11.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 12](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha12.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. This build has been tested offline. In-game accuracy is unverified.
 
-## Alpha 11 field guide
+## Navigation field guide
 
 - **Choose a destination.** Shift-click a boss or use `/tb route 1`. TrailBlazer highlights a recorded walk ending near that boss. The endpoint can be up to 45 horizontal yards from the marker. Check the terrain before approaching. Use `/tb route next` for the first undefeated boss with a walk or `/tb route reset` for the full selected segment.
 - **Track a clear.** Matching kill events mark bosses complete for this visit. After combat, guidance to a defeated objective switches to the next listed boss if a route is available. For missing or localized events use `/tb done 1`. Use `/tb done reset` to clear this visit's marks. Leaving the instance or reloading resets completion.
@@ -12,11 +12,37 @@ Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the gam
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-### Optional CheckThat field test
+## Alpha 12 • Optional CheckThat suite
 
-Copy the entire [Ragefire test string](tests/TrailBlazer-Ragefire-CheckThat.txt) into `/ct import` and run `/ct start TrailBlazer` outside the instance. Allow a second after each action for the next snapshot. The ten steps combine player observations with frame and navigation checks. The Locate steps assume native positioning is unavailable. Skip those steps if the client provides live coordinates.
+Install Alpha 12 first. CheckThat 1.5.0 is optional for navigation. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
-During an active TrailBlazer run only, the addon supplies CheckThat with navigation state and performance measurements. It sends no player names or coordinates to CheckThat. Snapshots update every half second. Selected metrics are logged every five seconds. These checks establish that navigation is active. Measuring actual error requires an independent known location. To regenerate and validate the plan, set `CHECK` to your CheckThat addon directory and run `lua5.1 tests/checkthat.lua` from this repository.
+- [Full suite • 41 steps in 11 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
+- [Ragefire core only • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Ragefire-CheckThat.txt)
+
+1. Finish or export any open run. Copy the complete string from your chosen link into `/ct import`.
+2. In the CheckThat start screen choose the sections you want and select **Start run**. For a first pass, choose **Ragefire Chasm • core** and start outdoors. The slash command `/ct start TrailBlazer` starts every section of the imported plan.
+3. Do the action after its step opens. Wait for checks to update before scoring. Snapshots refresh every half second and metric captures every five seconds. Use Skip for unavailable actions, including Locate checks with native coordinates. Keep the collector enabled. The launcher test checks a real click and the atlas opening.
+4. Use `/ct export` to copy the results. Share privately if desired. CheckThat includes character and client metadata in its export.
+
+| Section | What to check |
+| --- | --- |
+| Ragefire core | Collector, entry, acquisition, turns, combat pause and resume, pin release and outdoor atlas return |
+| Position and camera | Camera pan, zoom extremes, walking, running, jumping and entrance offset |
+| Route recovery and bosses | Leaving and rejoining the route, reversing, selecting and defeating Oggleflint |
+| Recovery and addon compatibility | Changing tracked targets, natural death and return, re-entry and reload or reconnect |
+| Performance | Baseline and five active minutes of Locate within the same instance |
+| Six separate instance sections | Wailing Caverns, The Deadmines, Shadowfang Keep, Scarlet Monastery Library, Blackrock Depths and Onyxia's Lair |
+
+### Reading results
+
+Only an active TrailBlazer test receives measurements. No character names or map coordinates are sent by TrailBlazer. Passing capture steps retain the last matching summary for that attempt. CheckThat keeps a bounded log, so long delays can lose evidence. The player verifies visual correctness, terrain, safe movement, pin restoration and other addon behavior. The suite does not control the character.
+
+- Timing includes first fix in milliseconds, accepted fixes per second since acquisition, current age, sampled gaps of at least 0.6 seconds and rejected spikes. Restarting Locate resets its fix statistics.
+- Quality includes estimated uncertainty, camera zoom and peak displacement from the first stationary sample. Movement or loss of fresh estimates restarts that sample. At a known point use `/tb measure 1` with the correct walk selected. This compares an uncorrected fix with route point 1 without saving a correction. Landmark offset includes any difference between where you stand and the recorded point. Neither drift nor uncertainty proves absolute accuracy.
+- Load includes accumulated locator seconds, current and lowest sampled game FPS, cached addon memory in KB and its change from baseline, and tracker conflicts. FPS is game-wide. Memory can be stale. Missing measurements use -1. The addon does not force memory scans.
+- Solver records accepted motion fits, camera calibration samples, solves and rejects. Zero motion fits alone does not establish a fault.
+
+The known outdoor atlas issue remains a regression test. Alpha 12 adds instrumentation and tests. Live results are still needed. To regenerate both plans and verify scoring and exports, set `CHECK` to the installed CheckThat directory and run `lua5.1 tests/checkthat.lua` in this repository.
 
 ## Precision tracking
 

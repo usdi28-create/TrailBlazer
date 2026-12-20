@@ -606,6 +606,16 @@ assert(dl.IsRunning())
 local p1=a.points[1]
 local uu,vv=C-p1.y,C-p1.x
 a.lastFix={u=uu+2,v=vv-1,t=now,sigma=1,z=10}
+local result
+CheckThat={ActiveRun=function() return "Precision" end,Report=function(_,key,value)
+ if key=="landmark" then result=value end
+end}
+assert(a.benchmark("1"):find("offsetYd=2.24") and result:find("point=1"))
+assert(a.lastFix and a.correct(uu+2,vv-1,10)==uu+2)
+now=now+1
+assert(a.benchmark("1"):find("Stand still"))
+a.lastFix.t=now
+CheckThat=nil
 assert(a.learn("1"):find("saved"))
 local cu,cv=a.correct(uu+2,vv-1,10)
 assert(cu==uu and cv==vv and a.correct(uu+2,vv-1,40)==uu+2)
@@ -667,7 +677,7 @@ assert(snapshots==0 and reports==0)
 CheckThat.ActiveRun=function(name) return name=="TrailBlazer" and "Test" end
 a.checkThat()
 a.checkThat()
-assert(snapshots==2 and reports==8 and not a.checkError and not a.reported)
+assert(snapshots==2 and reports==4 and not a.checkError and not a.reported)
 CheckThat=nil
 print("Passed motion fitting, zoom, competing pins, corrections, objectives, floors, doors and optional reporting")
 pin=nil

@@ -238,6 +238,7 @@ function a.recordBoss(name)
  for i,b in ipairs(a.data.bosses) do
   if clean(b[1])==lookup and not a.kills[b[1]] then
    a.kills[b[1]]=true
+   a.testEvent("kill",i)
    local nextBoss
    for offset=1,#a.data.bosses do
     local j=(i-1+offset)%#a.data.bosses+1
@@ -257,6 +258,7 @@ function a.progressBoss()
  local status=n and ("Next • "..a.data.bosses[n][1]) or "All listed bosses defeated"
  if pending.advance and n and a.following and not a.manual then
   status=a.routeTo(tostring(n),true)
+  if a.goal==n then a.testEvent("advanced",n) end
  elseif not a.points and n then a.index=n end
  a.refresh()
  print("|cff57e6d5TrailBlazer|r • "..pending.name.." defeated • "..status)

@@ -1,33 +1,105 @@
 local _,a=...
-local lastReport,session
-local function publish()
+-- All recording is opt-in through a CheckThat run for this addon.
+local session,lastReport,lastSample,zone,station,lowFPS,startKB,elapsed,gaps,stale
+local function active()
  local ct=_G.CheckThat
- if type(ct)~="table" or type(ct.ActiveRun)~="function" then return end
- local run=ct.ActiveRun("TrailBlazer")
+ if type(ct)=="table" and type(ct.ActiveRun)=="function" then
+  return ct.ActiveRun("TrailBlazer"),ct
+ end
+end
+local function send(ct,key,value)
+ if ct.Report and ct.Report("TrailBlazer",key,value)==false then a.checkError=true end
+end
+local function event(key,value)
+ local run,ct=active()
+ if run then send(ct,key,value or 1) end
+end
+function a.testEvent(key,value)
+ if _G.CheckThat and not pcall(event,key,value) then a.checkError=true end
+end
+local function reset(run,id,t)
+ session,zone,lastSample=run,id,t
+ lastReport,station,lowFPS,startKB=nil,nil,nil,nil
+ elapsed,gaps,stale=0,0,false
+end
+local function distance(x,y) return math.sqrt(x*x+y*y) end
+-- Compare an uncorrected estimate with a manually identified route point.
+-- This never writes calibration data or changes the current route.
+function a.benchmark(arg)
+ local i=tonumber(arg)
+ local p=a.points and a.points[i]
+ local fix=a.lastFix
+ local speed=a.read(GetUnitSpeed,"player")
+ if not (p and a.following and a.instance()==a.data.map and a.DungeonLocator.IsRunning()
+   and fix and GetTime()-fix.t<.6 and a.number(speed) and speed==0) then
+  return "Stand still with a fresh estimate at a numbered point on your active walk."
+ end
+ local c=51200/3
+ local d=distance(c-p.y-fix.u,c-p.x-fix.v)
+ local result=("point=%d offsetYd=%.2f sigmaYd=%.2f"):format(i,d,fix.sigma)
+ a.testEvent("landmark",result)
+ return result.." • route reference only"
+end
+local function publish()
+ local run,ct=active()
  a.testing=run and true or false
- if not run then session=nil return end
- local clockNow=GetTime()
+ if not run then session=nil station=nil return end
+ local t=GetTime()
+ local id=a.currentInstance or 0
+ if session~=run or zone~=id then reset(run,id,t) end
  local dl=a.DungeonLocator
  local stats=dl._stats()
  local info=a.metrics()
- local data={instance=a.currentInstance or 0,branch=a.branch,point=a.index,
-  following=a.following and 1 or 0,locator=dl.IsRunning() and 1 or 0,
+ local running=dl.IsRunning()
+ local fix=a.lastFix
+ local speed=a.read(GetUnitSpeed,"player")
+ local fps=a.read(GetFramerate)
+ if not a.number(fps) or fps<=0 then fps=-1 else
+  fps=math.floor(fps+.5)
+  lowFPS=math.min(lowFPS or fps,fps)
+ end
+ local dt=t-lastSample
+ lastSample=t
+ local fresh=running and fix and t-fix.t<.6
+ if running and dt>0 and dt<=2 then elapsed=elapsed+dt end
+ if running and not fresh and not stale and info.fixes>0 then gaps=gaps+1 end
+ stale=running and not fresh
+ if fresh and a.number(speed) and speed==0 then
+  if not station or station.start~=dl.startedAt or dt>2 then
+   station={start=dl.startedAt,t=t,u=fix.u,v=fix.v,peak=0}
+  end
+  station.peak=math.max(station.peak,distance(fix.u-station.u,fix.v-station.v))
+ else station=nil end
+ local data={instance=id,branch=a.branch,point=a.index,selected=a.selected,
+  following=a.following and 1 or 0,locator=running and 1 or 0,
   paused=dl.Paused() and 1 or 0,arrow=a.arrowMode or "off",
   readings=stats.reads,rejects=stats.rejected,solves=stats.solves,
   firstMs=info.firstMs,rate=info.rate,ageMs=info.ageMs,spikes=info.spikes,
   conflicts=dl.conflicts or 0,fixes=info.fixes,
-  floor=a.floorID or 0,bosses=0}
+  floor=a.floorID or 0,bosses=0,goal=a.goal or 0,joining=a.joining and 1 or 0,
+  reversed=a.reversed and 1 or 0,position=a.hasPosition and not InCombatLockdown() and 1 or 0,
+  compact=a.compact and 1 or 0,launcher=a.launcher and 1 or 0,
+  fresh=fresh and 1 or 0,still=station and math.floor(t-station.t) or 0,
+  moving=a.number(speed) and speed>0 and 1 or 0,seconds=math.floor(elapsed),
+  fps=fps,gaps=gaps,errors=a.reported and 1 or 0}
  for _ in pairs(a.kills) do data.bosses=data.bosses+1 end
- if ct.Snapshot then ct.Snapshot("TrailBlazer","nav",data) end
- if ct.Report and (session~=run or clockNow-lastReport>=5) then
-  session,lastReport=run,clockNow
-  for _,key in ipairs({"instance","point","locator","rate","firstMs","spikes","conflicts","bosses"}) do
-   ct.Report("TrailBlazer",key,data[key])
-  end
+ if ct.Snapshot and ct.Snapshot("TrailBlazer","nav",data)==false then a.checkError=true end
+ if not lastReport or t-lastReport>=5 then
+  lastReport=t
+  -- Use the client's cached value only. Never force a global memory scan.
+  local kb=a.read(GetAddOnMemoryUsage or (C_AddOns and C_AddOns.GetAddOnMemoryUsage),"TrailBlazer")
+  if not a.number(kb) or kb<=0 then kb=-1 else kb=math.floor(kb) startKB=startKB or kb end
+  local zoom=a.read(GetCameraZoom)
+  send(ct,"timing",("t=%d firstMs=%d hz=%.1f ageMs=%d gaps=%d spikes=%d"):format(math.floor(t),info.firstMs,info.rate,info.ageMs,gaps,info.spikes))
+  send(ct,"quality",("sigmaYd=%.2f driftYd=%.2f stillSec=%d zoom=%.1f"):format(
+   fresh and fix.sigma or -1,station and station.peak or -1,data.still,a.number(zoom) and zoom or -1))
+  send(ct,"load",("sec=%d fps=%d minFPS=%d KB=%d deltaKB=%d conflicts=%d"):format(
+   data.seconds,fps,lowFPS or -1,kb,startKB and kb-startKB or -1,data.conflicts))
+  send(ct,"solver",("fits=%d zoomSamples=%d solves=%d rejects=%d"):format(
+   stats.motionFits or 0,stats.calibrations or 0,stats.solves or 0,stats.rejected or 0))
  end
 end
 function a.checkThat()
  if not _G.CheckThat then return end
- local ok=pcall(publish)
- if not ok then a.checkError=true end
+ if not pcall(publish) then a.checkError=true end
 end

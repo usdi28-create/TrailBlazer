@@ -48,6 +48,7 @@ local function tick()
   a.release()
   previous=id
   a.changeRun(id)
+  a.testEvent("zone",id or 0)
   a.hideNavigation()
   a.following=false
   local name=a.detect(id)
@@ -71,6 +72,7 @@ local function tick()
  end
  a.progressBoss()
  local u,v,source,gu,gv,sigma,age=a.position(id)
+ a.hasPosition=gu~=nil
  a.updatePins(id,u,v,sigma,age)
  local status
  if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
@@ -98,7 +100,7 @@ local function tick()
    local index,off
    if not a.joining then
     index,route,mode,off=a.follow(a.points,gu,gv,a.index)
-    if off and not a.manual then a.startJoin()
+    if off and not a.manual then a.testEvent("offRoute") a.startJoin()
     elseif off then mode="Manual • approach checkpoint"
     elseif index~=a.index or route then a.manual=false end
    end
@@ -107,7 +109,7 @@ local function tick()
     if mode then
      index=a.index
      a.compactStatus(mode)
-    else index,route,mode=a.follow(a.points,gu,gv,a.index) end
+    else a.testEvent("joined") index,route,mode=a.follow(a.points,gu,gv,a.index) end
    end
    a.joinHint=a.joining and mode or nil
    if sigma then mode=mode:gsub("Live","Estimated") end
@@ -171,6 +173,7 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
+ if cmd=="measure" then say(a.benchmark(arg)) return end
  if cmd=="learn" then say(a.learn(arg)) return
  elseif cmd=="route" then say(a.routeTo(arg)) return
  elseif cmd=="done" then
@@ -287,6 +290,9 @@ function a.command(msg)
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("PLAYER_DEAD")
+f:RegisterEvent("PLAYER_ALIVE")
+pcall(f.RegisterEvent,f,"PLAYER_UNGHOST")
 f:RegisterEvent("ZONE_CHANGED")
 pcall(f.RegisterEvent,f,"BOSS_KILL")
 pcall(f.RegisterEvent,f,"ENCOUNTER_END")
@@ -296,6 +302,10 @@ f:RegisterEvent("ZONE_CHANGED_INDOORS")
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:SetScript("OnEvent",function(_,event,...)
+ if event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
+  a.testEvent(event=="PLAYER_DEAD" and "died" or "returned")
+  return
+ end
  if a.db and (event=="BOSS_KILL" or event=="ENCOUNTER_END") then
   local _,name,_,_,success=...
   if event=="BOSS_KILL" or (a.number(success) and success==1) then a.recordBoss(name) end
@@ -305,6 +315,7 @@ f:SetScript("OnEvent",function(_,event,...)
   a.db=TrailBlazerDB
   a.db.queue=a.db.queue or {}
   a.setupLauncher()
+  a.testEvent("login")
   a.select("Ragefire Chasm")
   say(a.alias.." opens the current map • right-click the minimap button for the atlas")
  end
