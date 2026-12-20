@@ -1,13 +1,13 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 3](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha3.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 4](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha4.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. Only offline tests have run.
 
 ## First field test · Ragefire Chasm
 
 1. In Orgrimmar use `/tb rfc`. The entrance approach is approximate. The outdoor grid cannot model the city's overlapping passages. Enter the portal yourself.
-2. Inside, use `/tb rfc` to open the atlas and follow the route. Green indicates live coordinates. If position is unavailable, click **Locate**. This optional mode temporarily cycles WoW’s shared navigation target through flight nodes and dims its marker. By default it requires an idle tracker. If a quest blocks Locate, use `/tb locate borrow` to allow temporary use of its tracking slot. This tries to restore the quest when releasing an owned pin if no other target has taken over. It never borrows an active waypoint or another map pin. Avoid running another dungeon locator at the same time.
+2. Inside, use `/tb rfc` to open the atlas and follow the route. Green indicates live coordinates. If position is unavailable, click **Locate**. This optional mode temporarily cycles WoW’s shared navigation target through flight nodes and dims its marker. By default it requires an idle tracker. If a quest blocks Locate, use `/tb locate borrow` to allow temporary use of its tracking slot. This tries to restore the quest when releasing an owned pin if no other target has taken over. For a map pin, use `/tb locate pin` only if you want to pause the existing pin. TrailBlazer saves its type and ID and tries to restore it when you stop. A newer selection takes precedence. User waypoints and corpse navigation remain protected. Avoid running another dungeon locator at the same time.
 3. Stand still with the camera angled toward the horizon for several seconds. Yellow indicates an estimate. Two consistent readings with reported uncertainty at most eight yards can advance checkpoints. The dot can predict up to half a second of movement and expires after two seconds without a fix. Red means manual navigation. Gold marks a checkpoint, white the entrance and blue visible group positions.
 4. If startup fails or you reach the first turn, use `/tb probe`. Check that the dot matches the room. Use Back or Next or click a checkpoint if needed. Close the atlas or use **Release** to stop sampling. Combat, changing maps and another tracking selection also stop it. Restart manually after combat.
 5. Use **Overlay** for the compact view. Drag its top bar to reposition it. The camera estimate cannot supply player facing for the compass arrow.
@@ -23,6 +23,7 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb add 48.2 65` | Append a stop. The queue and minimap preference are saved per character. |
 | `/tb locate` | Toggle temporary camera positioning in the current instance. |
 | `/tb overlay` | Toggle the compact view. |
+| `/tb locate pin` | Temporarily borrow the selected map pin. Use Release or close the atlas to stop. |
 | `/tb scale 85` | Set atlas size from 40 to 160 percent, limited by screen size. |
 | `/tb opacity 70` | Set atlas opacity from 40 to 100 percent. |
 | `/tb line` | Toggle the minimap line. |

@@ -24,17 +24,18 @@ local function accept(u,v,z,sigma)
  end
  last=p
 end
-function a.locate(allowQuest)
+function a.locate(mode)
  if dl.IsRunning() then a.release() return "Locator off" end
  if a.instance()~=a.data.map then return "Open your current instance first." end
  if a.unit("player",a.data.map) then return "Live coordinates available." end
  a.showAtlas()
  local b=a.data.bounds
- local started,reason=dl.Start(a.data.map,accept,(b[1]+b[3])/2,(b[2]+b[4])/2,allowQuest)
+ local started,reason=dl.Start(a.data.map,accept,(b[1]+b[3])/2,(b[2]+b[4])/2,mode)
  if not started then
   a.release()
   return reason
  end
+ if mode=="pin" then return "Locating • close atlas to release tracking" end
  return "Estimating position • close atlas to release tracking."
 end
 -- Only measured positions control checkpoints. Prediction is for the dot alone.

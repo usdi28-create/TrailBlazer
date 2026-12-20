@@ -77,7 +77,7 @@ end
 
 -- A selected quest can remain in the log when navigation is inactive.
 -- Borrow active quest navigation only on an explicit per-session request.
-local borrowed,stage,inactiveQuest
+local borrowed,stage,inactiveQuest,priorPin
 local function checkAPI()
   if not WorldFrame then return "WorldFrame unavailable" end
   if not FLT.DUNGEON_ANCHORS then return "Missing flight node data" end
@@ -96,12 +96,12 @@ local function owns(id)
   local kind,n=query("GetSuperTrackedMapPin")
   return id and kind==pinType() and n==id
 end
-local function inspect(expected,allowQuest)
+local function inspect(expected,mode)
   local st=C_SuperTrack
   local kind,id=query("GetSuperTrackedMapPin")
   if expected then
     if kind~=pinType() or id~=expected then return "Navigation pin changed or rejected" end
-  elseif id and id~=0 then return "Map pin active • finish that route first" end
+  end
   local active
   if st.IsSuperTrackingAnything then active=query("IsSuperTrackingAnything") end
   if st.IsSuperTrackingUserWaypoint and query("IsSuperTrackingUserWaypoint") then return "User waypoint active" end
@@ -109,13 +109,29 @@ local function inspect(expected,allowQuest)
   local priority=st.GetHighestPrioritySuperTrackingType and query("GetHighestPrioritySuperTrackingType")
   local types=Enum and Enum.SuperTrackingType or {}
   local quest=st.GetSuperTrackedQuestID and query("GetSuperTrackedQuestID")
+  if not expected and id and id~=0 then
+    local selected
+    if st.IsSuperTrackingMapPin then selected=query("IsSuperTrackingMapPin") end
+    local detail=("Pin %s/%s • active %s • selected %s • priority %s"):format(
+      tostring(kind),tostring(id),tostring(active),tostring(selected),tostring(priority))
+    -- Some clients retain a pin ID even when both activity flags are off.
+    if active==false and selected==false and not priority then return nil,nil,quest end
+    if not FLT.number(kind) or not FLT.number(id) or kind<0 or id<1 then
+      return detail.." • cannot restore pin"
+    end
+    if (priority and priority~=(types.MapPin or 6)) or (quest and quest~=0) then
+      return detail.." • another target also selected"
+    end
+    if mode~="pin" then return detail.." • "..FLT.alias.." locate pin to borrow" end
+    return nil,nil,nil,{kind=kind,id=id}
+  end
   if not expected and active==false then return nil,nil,quest end
   if priority~=nil and priority~=false and priority~=(types.Quest or 0)
       and not (expected and priority==(types.MapPin or 6)) then
     return "Other navigation active • type "..tostring(priority)
   end
   if quest and quest~=0 and quest~=borrowed and not (expected and quest==inactiveQuest) then
-    if not expected and allowQuest and st.SetSuperTrackedQuestID and (priority==nil or priority==(types.Quest or 0)) then
+    if not expected and mode=="borrow" and st.SetSuperTrackedQuestID and (priority==nil or priority==(types.Quest or 0)) then
       return nil,quest
     end
     return "Quest "..quest.." active • "..FLT.alias.." locate borrow to pause it temporarily"
@@ -128,8 +144,12 @@ local function inspect(expected,allowQuest)
   end
 end
 function DL.Report()
-  if running then return stats.why end
+  if running then
+    local note=priorPin and (" • borrowed pin "..priorPin.kind.."/"..priorPin.id) or ""
+    return stats.why..note
+  end
   local ok,reason=pcall(function() return checkAPI() or inspect(nil) end)
+  if ok and reason and reason==DL.reason then return reason end
   return (DL.reason or "Off").." • now "..(ok and (reason or "idle") or ("blocked at "..tostring(stage)))
 end
 function DL.IsRunning() return running end
@@ -609,14 +629,14 @@ end)
 
 -- start for the instance map id with cb(u, v, z, sigma) on every new position; false when it cannot run
 
-local function start(id,cb,centerU,centerV,allowQuest)
+local function start(id,cb,centerU,centerV,mode)
   local missing=checkAPI()
   if missing then return false,missing end
   if InCombatLockdown() then return false,"Combat" end
   if DL.InstanceMap()~=id then return false,"Wrong instance" end
   local ids=FLT.DUNGEON_ANCHORS.maps[id]
   if not ids then return false,"No flight nodes for this map" end
-  local reason,quest,dormant=inspect(nil,allowQuest)
+  local reason,quest,dormant,previousPin=inspect(nil,mode)
   if reason then return false,reason end
   anchors = {}
   for _, nid in ipairs(ids) do
@@ -624,7 +644,7 @@ local function start(id,cb,centerU,centerV,allowQuest)
     if n then anchors[#anchors + 1] = { id = nid, x = n[1], y = n[2], z = n[3] } end
   end
   if #anchors < MIN_READ then return false,"Too few flight nodes" end
-  borrowed,inactiveQuest=quest,dormant
+  borrowed,inactiveQuest,priorPin=quest,dormant,previousPin
   for k in pairs(stats) do stats[k]=k=="why" and "waiting" or 0 end
 
   DL.center={DL.C-centerV, DL.C-centerU, 0}
@@ -663,14 +683,18 @@ function DL.Stop(reason)
   DL.reason=reason or "Stopped"
   running,onFix=false,nil
   driver:Hide()
-  local last,quest=saved,borrowed
-  saved,borrowed,inactiveQuest=nil,nil,nil
+  local last,quest,restorePin=saved,borrowed,priorPin
+  saved,borrowed,inactiveQuest,priorPin=nil,nil,nil,nil
   local ok=pcall(function()
     if last and owns(last) then
       C_SuperTrack.ClearSuperTrackedMapPin()
-      if quest then
+      if quest or restorePin then
         local busy,_,existing=inspect(nil)
-        if not busy and (not existing or existing==0) then C_SuperTrack.SetSuperTrackedQuestID(quest) end
+        if not busy and (not existing or existing==0) then
+          if restorePin then
+            C_SuperTrack.SetSuperTrackedMapPin(restorePin.kind,restorePin.id)
+          else C_SuperTrack.SetSuperTrackedQuestID(quest) end
+        end
       end
     end
   end)

@@ -114,7 +114,7 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
- if cmd=="locate" then say(a.locate(arg=="borrow"))
+ if cmd=="locate" then say(a.locate(arg))
  elseif cmd=="overlay" then a.compact=not a.compact a.open() return
  elseif cmd=="scale" or cmd=="opacity" then
   local n=tonumber(arg)

@@ -250,3 +250,43 @@ cmd("locate")
 assert(not pin and dl.Report():find("Blocked at GetSuperTrackedMapPin"))
 assert(not a.reported)
 print("Passed idle, quest borrowing, handoff, missing API and blocked API tests")
+
+-- A retained reference and an actively tracked pin are different cases.
+local kind,stale,user=4,false,false
+st.GetSuperTrackedMapPin=function() return kind,pin end
+st.SetSuperTrackedMapPin=function(k,v) kind,pin,stale=k,v,false end
+st.IsSuperTrackingUserWaypoint=function() return user end
+st.IsSuperTrackingAnything=function() return not stale and pin~=nil end
+st.IsSuperTrackingMapPin=st.IsSuperTrackingAnything
+st.GetHighestPrioritySuperTrackingType=function() if not stale and pin then return 6 end end
+pin=477
+cmd("locate")
+assert(not dl.IsRunning() and pin==477 and dl.Report():find("Pin 4/477"))
+cmd("locate borrow")
+assert(not dl.IsRunning() and pin==477)
+user=true
+cmd("locate pin")
+assert(not dl.IsRunning() and pin==477)
+user=false
+cmd("locate pin")
+for i=1,350 do cycle() end
+assert(dl.IsRunning() and kind==2 and pin~=477 and dl.Report():find("borrowed pin 4/477"))
+assert(a.position(389))
+cmd("locate")
+assert(kind==4 and pin==477 and not dl.IsRunning())
+cmd("locate pin")
+combat=true
+a.tick()
+assert(kind==4 and pin==477 and not dl.IsRunning())
+combat=false
+cmd("locate pin")
+kind,pin=3,655
+cycle()
+assert(not dl.IsRunning() and kind==3 and pin==655)
+stale=true
+cmd("locate")
+cycle()
+assert(dl.IsRunning() and kind==2 and pin~=655)
+cmd("locate")
+assert(not pin and not a.reported)
+print("Passed active pin consent, camera, restoration, combat, external handoff and inactive pin tests")
