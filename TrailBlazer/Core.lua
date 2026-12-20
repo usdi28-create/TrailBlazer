@@ -54,21 +54,22 @@ function a.detect(id)
   if not (issecretvalue and issecretvalue(zone)) and type(zone)=="string" and zone~="" then
    for _,name in ipairs(list) do
     local wing=name:match(": (.+)$")
-    if zone==name or (wing and (zone==wing or zone=="The "..wing)) then return name end
+    if zone==name or (wing and (zone==wing or zone=="The "..wing)) then a.confirmDoor(name) return name end
    end
   end
  end
  local n,w,_,world=a.read(UnitPosition,"player")
- if not (a.number(n) and a.number(w) and a.number(world) and world==id) then return end
+ if not (a.number(n) and a.number(w) and a.number(world) and world==id) then return a.wing(id,list) end
  local found
  for _,name in ipairs(list) do
   local b=maps[name].bounds
   if C-w>=b[1] and C-w<=b[3] and C-n>=b[2] and C-n<=b[4] then
-   if found then return end
+   if found then return a.wing(id,list) end
    found=name
   end
  end
- return found
+ if found then a.confirmDoor(found) return found end
+ return a.wing(id,list)
 end
 local function inAtlas(u,v)
  local b=a.data and a.data.bounds
@@ -103,9 +104,12 @@ function a.probe()
  if not (issecretvalue and issecretvalue(p)) and p then x,y=a.read(p.GetXY,p) end
  local source=id and a.data.map==id and select(4,a.unit("player",id))
  print("TrailBlazer • native coordinates: "..(source or "none"))
+ print("TrailBlazer • "..(a.floorLabel or "Floor unknown").." • tracker conflicts "..(a.DungeonLocator.conflicts or 0))
  if a.joinHint then print("TrailBlazer • "..a.joinHint) end
  if a.DungeonLocator.IsRunning() then print("TrailBlazer • "..a.motionReport()) end
  local stats=a.DungeonLocator._stats()
+ print(("TrailBlazer • motion fits %d • zoom samples %d • extra nodes %d • CheckThat %s"):format(
+  stats.motionFits or 0,stats.calibrations or 0,stats.extraNodes or 0,a.checkError and "error" or a.testing and "active" or "idle"))
  print(("TrailBlazer • locator %s • readings %d • solves %d • rejects %d"):format(
   a.DungeonLocator.IsRunning() and "on" or a.DungeonLocator.Paused() and "combat pause" or "off",stats.reads,stats.solves,stats.rejected))
  print("TrailBlazer • "..a.DungeonLocator.Report().." • arrow "..(a.arrowMode or "off"))
@@ -119,20 +123,20 @@ function a.walk(d,branch)
  if not l then return end
  local points={}
  for i=2,#l-1,2 do
-  points[#points+1]={x=C-l[i+1],y=C-l[i],c=d.map}
+  points[#points+1]={x=C-l[i+1],y=C-l[i],c=d.map,seq=i/2}
  end
  if #points>1 then return points end
 end
 -- Compare projected distances along the selected walk. Adjacent edges
 -- share a corner, but a second pass through a crossing can be much later.
-function a.nearestLeg(points,u,v)
+function a.nearestLeg(points,u,v,levels)
  local x,y=C-v,C-u
  local best,distances=nil,{}
  for i=2,#points do
   local p,q=points[i-1],points[i]
   local dx,dy=q.x-p.x,q.y-p.y
   local len=dx*dx+dy*dy
-  if len>0 then
+  if len>0 and not (levels and a.wrongLevel(i) and a.wrongLevel(i-1)) then
    local t=math.max(0,math.min(1,((x-p.x)*dx+(y-p.y)*dy)/len))
    local rx,ry=p.x+t*dx,p.y+t*dy
    local dist=math.sqrt((x-rx)^2+(y-ry)^2)
@@ -151,12 +155,12 @@ function a.nearestLeg(points,u,v)
 end
 function a.joinRoute(u,v,sigma)
  local first=a.points[1]
- if (C-v-first.x)^2+(C-u-first.y)^2<81 then
+ if not a.wrongLevel(1) and (C-v-first.x)^2+(C-u-first.y)^2<81 then
   a.index=1
   a.endJoin()
   return
  end
- local leg=a.nearestLeg(a.points,u,v)
+ local leg=a.nearestLeg(a.points,u,v,true)
  if not leg then return "Select a checkpoint" end
  local i=leg.index
  if leg.dist+(sigma or 0)>14 then
@@ -178,7 +182,8 @@ function a.follow(points,u,v,index)
   return math.sqrt((p.x-q.x)^2+(p.y-q.y)^2)
  end
  -- Limit forward progress at crossings and out-and-back loops.
- while index<#points and distance(index)<9 do index=index+1 end
+ while index<#points and not a.wrongLevel(index) and distance(index)<9 do index=index+1 end
+ if a.wrongLevel(index) and distance(index)<12 then return index,nil,"Check floor • height mismatch" end
  local dist=distance(index)
  if dist<9 then return index,nil,"End of segment" end
  local q=points[index]

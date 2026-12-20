@@ -4,6 +4,7 @@ local last
 function a.resetFix()
  last=nil
  a.lastBearing=nil
+ a.lastFix=nil
 end
 function a.release()
  dl.Stop()
@@ -14,7 +15,21 @@ local function accept(u,v,z,sigma,lag)
  if not dl.IsRunning() or not a.number(u) or not a.number(v) or not a.number(sigma)
   or sigma<0 or sigma>20 or u<b[1] or u>b[3] or v<b[2] or v>b[4] then return end
  last=last or {map=a.data.map,bounds=b}
- a.motion.sample(last,u,v,GetTime(),sigma,a.read(GetUnitSpeed,"player"),lag)
+ local rawU,rawV=u,v
+ u,v=a.correct(u,v,z)
+ if a.motion.sample(last,u,v,GetTime(),sigma,a.read(GetUnitSpeed,"player"),lag) then
+  a.lastFix={u=rawU,v=rawV,t=last.t,z=z,sigma=sigma}
+ end
+end
+function a.velocity()
+ if last and last.consistent and GetTime()-last.t<.6 then return -last.dy,-last.dx end
+ return 0,0
+end
+function a.metrics()
+ if not last then return {firstMs=-1,ageMs=-1,rate=0,spikes=0,fixes=0} end
+ local t=GetTime()
+ return {firstMs=math.floor((last.first-dl.startedAt)*1000+.5),ageMs=math.floor((t-last.t)*1000),
+  rate=math.floor(10*(last.count-1)/math.max(.001,t-last.first)+.5)/10,spikes=last.outliers or 0,fixes=last.count}
 end
 function a.motionReport()
  if not last then return "Waiting for position" end
@@ -44,16 +59,19 @@ end
 -- Only measured positions control checkpoints. Prediction is for the dot alone.
 function a.position(id)
  if id~=a.data.map then a.release() return end
- local u,v,_,src=a.unit("player",id)
+ local u,v,z,src=a.unit("player",id)
  if u then
   if dl.IsRunning() or dl.Paused() then a.release() end
+  a.level(u,v,z)
   return u,v,src,u,v
  end
  if dl.Paused() then
   local b=a.data.bounds
   dl.Resume(id,accept,(b[1]+b[3])/2,(b[2]+b[4])/2)
  end
- return a.estimate()
+ local x,y,source,gu,gv,sigma,age=a.estimate()
+ a.level(gu,gv,gu and a.lastFix and a.lastFix.z,sigma)
+ return x,y,source,gu,gv,sigma,age
 end
 function a.estimate()
  if not dl.IsRunning() or not last then return end

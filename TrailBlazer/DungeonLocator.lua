@@ -97,6 +97,19 @@ local function owns(id)
   local kind,n=query("GetSuperTrackedMapPin")
   return id and kind==pinType() and n==id
 end
+-- Watch only while idle. Never overwrite a pin being cycled by another tracker.
+local observed,changed,busyUntil
+function DL.Observe()
+  if running or InCombatLockdown() then observed,changed=nil,nil return end
+  local _,id=FLT.read(C_SuperTrack and C_SuperTrack.GetSuperTrackedMapPin)
+  if not FLT.number(id) or id<=0 then observed,changed=nil,nil return end
+  local now=GetTime()
+  if observed and observed~=id then
+    if changed and now-changed<.7 then busyUntil=now+2 end
+    changed=now
+  end
+  observed=id
+end
 local function inspect(expected,mode)
   local st=C_SuperTrack
   local kind,id=query("GetSuperTrackedMapPin")
@@ -302,6 +315,7 @@ end
 local edgeZ
 local function residuals(obs, q, v, out)
   local n = 0
+  local pose=q[6] and {}
   for _, o in ipairs(obs) do
     if o[6] then
       local a, sg = DL.EdgeOf(v, q, o[1], o[2], o[3])
@@ -310,11 +324,24 @@ local function residuals(obs, q, v, out)
       -- 6.17.0-beta22: weighted by how exact the rule is there (one "sigma" = 2 units, like a marker on the screen)
       out[n + 1], out[n + 2] = d * (sg and 2 / math.rad(sg) or EDGE_W), 0
     else
-      local px, py = DL.Project(v, q, o[1], o[2], o[3])
+      if pose then
+        -- Project each observation from the camera pose at its timestamp.
+        local t=o.time
+        pose[1],pose[2],pose[3]=q[1]+t*q[6],q[2]+t*q[7],q[3]
+        pose[4],pose[5]=q[4]+t*q[8],q[5]+t*q[9]
+      end
+      local px, py = DL.Project(v, pose or q, o[1], o[2], o[3])
       if not px then px, py = o[4] + 500, o[5] + 500 end -- behind the camera: far off
       out[n + 1], out[n + 2] = px - o[4], py - o[5]
     end
     n = n + 2
+  end
+  if pose then
+    -- Velocity priors keep sparse observations from fitting arbitrary motion.
+    for i=6,9 do
+      n=n+1
+      out[n]=(q[i]-obs.prior[i])*(i<8 and .12 or 2)
+    end
   end
   if edgeZ then
     -- the player's height (2 yards under the camera's pivot) inside the room's height band lo .. hi: nothing; outside: pulled back
@@ -352,10 +379,10 @@ local function solveLin(A, b, m)
   for i = 1, m do d[i] = M[i][2 * m + 1]; inv[i] = M[i][m + i] end
   return d, inv
 end
-local H = { 0.5, 0.5, 0.5, 1e-4, 1e-4 } -- finite difference steps: yards, radians
+local H = { 0.5, 0.5, 0.5, 1e-4, 1e-4, .05,.05,1e-5,1e-5 } -- finite difference steps: yards, radians
 function DL.Solve(obs, q0, v, iters)
-  local m = 5
-  local q = { q0[1], q0[2], q0[3], q0[4], q0[5] }
+  local m = #q0
+  local q = {unpack(q0)}
   local r, rt = {}, {}
   local n = residuals(obs, q, v, r)
   if n < m + 1 then return nil end
@@ -365,7 +392,7 @@ function DL.Solve(obs, q0, v, iters)
   local A, b = {}, {}
   for _ = 1, iters or 60 do
     for j = 1, m do
-      local qq = { q[1], q[2], q[3], q[4], q[5] }
+      local qq = {unpack(q)}
       qq[j] = qq[j] + H[j]
       residuals(obs, qq, v, rt)
       local col = J[j] or {}
@@ -390,6 +417,7 @@ function DL.Solve(obs, q0, v, iters)
       local d = solveLin(Ad, b, m)
       if not d then return nil end
       local nq = { q[1] - d[1], q[2] - d[2], q[3] - d[3], wrap(q[4] - d[4]), q[5] - d[5] }
+      for i=6,m do nq[i]=q[i]-d[i] end
       local nerr = nq[5] > -1.5 and nq[5] < 1.5 and sumsq(rt, residuals(obs, nq, v, rt))
       if nerr and nerr < err then
         q, r, rt = nq, rt, r
@@ -404,7 +432,8 @@ function DL.Solve(obs, q0, v, iters)
     end
     if done then break end
   end
-  local _, inv = solveLin(A, { 0, 0, 0, 0, 0 }, m)
+  local zeros={} for i=1,m do zeros[i]=0 end
+  local _, inv = solveLin(A, zeros, m)
   local dof = math.max(1, n - m)
   local s2 = math.max(err / dof, 2 ^ 2) -- at least the screen's own precision (about 2 units)
   local sigma = inv and math.sqrt(math.max(0, inv[1] + inv[2]) * s2) or 999
@@ -441,6 +470,35 @@ end
 -- 6.17.0-beta19 (user 15.12.2026: the profiler showed 5-10 ms spikes every second): the start search only scores up to 16 readings
 local function cost(q, v) return sumsq(cbuf, residuals(gobs, q, v, cbuf)) end
 local lastEdge = { epoch = -1, n = 0 }
+local distanceScale={}
+function DL.Calibrate(zoom,measured,spread)
+  if zoom<3 or spread>1.5 or measured<.7*zoom or measured>1.1*zoom then return end
+  local bin=math.floor(zoom/4)
+  local ratio=measured/zoom
+  distanceScale[bin]=.8*(distanceScale[bin] or 1)+.2*ratio
+  stats.calibrations=(stats.calibrations or 0)+1
+end
+function DL.Zoom(zoom)
+  return zoom*(distanceScale[math.floor(zoom/4)] or 1)
+end
+
+function DL.MotionFit(list,pose,v,ref,dx,dy)
+  local inputs={prior={0,0,0,0,0,dx,dy,0,0}}
+  for _,o in ipairs(list) do
+    local r=o.reading
+    if r then inputs[#inputs+1]={o[1],o[2],o[3],r.x,r.y,time=r.t-ref} end
+  end
+  if #inputs<7 then return end
+  local seed={pose[1],pose[2],pose[3],pose[4],pose[5],dx,dy,0,0}
+  local baseline=sumsq(cbuf,residuals(inputs,seed,v,cbuf))
+  if baseline<.05 then return end
+  local q,rms,sigma=DL.Solve(inputs,seed,v,7)
+  if not q or q[6]^2+q[7]^2>18^2 or math.abs(q[8])>2 or math.abs(q[9])>1 then return end
+  if rms*rms*(#inputs+2)<baseline*.75 and (pose[1]-q[1])^2+(pose[2]-q[2])^2<36 then
+    return q,rms,sigma
+  end
+end
+
 local function solve(now, v)
   wipe(obs)
   local nOn, nEdge, totalAge = 0, 0, 0
@@ -455,6 +513,17 @@ local function solve(now, v)
         obs[#obs + 1] = { a.x, a.y, a.z, r.x, r.y, atan2((r.y - v.h / 2) / hh, (r.x - v.w / 2) / hw) }; nEdge = nEdge + 1
       end
     end
+  end
+  -- Keep the newest well-constrained set while moving. Retain the full
+  -- window when visible nodes are scarce, and never prune edge-only solves.
+  if (moving or turning) and nOn>8 then
+    table.sort(obs,function(x,y)
+      return (x.reading and x.reading.t or -1)>(y.reading and y.reading.t or -1)
+    end)
+    local keep=turning and 7 or 8
+    for i=#obs,keep+1,-1 do obs[i]=nil end
+    nOn,nEdge,totalAge=keep,0,0
+    for _,o in ipairs(obs) do totalAge=totalAge+now-o.reading.t end
   end
   -- Flight nodes are observed sequentially. Align readings to their mean
   -- time using each marker's recent screen velocity before fitting the camera.
@@ -547,12 +616,21 @@ local function solve(now, v)
   end
   if not best then stats.why = "no solution"; stats.rejected = stats.rejected + 1; return end
   local q, rms, sigma = best[1], best[2], best[3]
+  if (moving or turning) and nOn>=7 and nEdge==0 and cam and rms<maxRms*2 then
+    local dx,dy=FLT.velocity()
+    local refined,miss,uncertainty=DL.MotionFit(obs,q,v,now-totalAge/nOn,dx,dy)
+    if refined and uncertainty<=MAX_SIGMA and miss<=maxRms then
+      q,rms,sigma=refined,miss,math.max(sigma,uncertainty)
+      stats.motionFits=(stats.motionFits or 0)+1
+    end
+  end
   stats.rms, stats.sigma = rms, sigma
   if rms > maxRms then stats.why = ("miss %.1f"):format(rms); stats.rejected = stats.rejected + 1; return end
   if sigma > MAX_SIGMA then stats.why = ("unsure %.0f yd"):format(sigma); stats.rejected = stats.rejected + 1; return end
   cam = { x = q[1], y = q[2], z = q[3], yaw = q[4], pitch = q[5] }
   -- the player: the camera distance ahead of the camera along its view
-  local D = camDistance()
+  local zoom=camDistance()
+  local D = DL.Zoom(zoom)
   local cp = math.cos(q[5])
   local x, y, z = q[1] + D * cp * math.cos(q[4]), q[2] + D * cp * math.sin(q[4]), q[3] - D * math.sin(q[5]) - 2
   -- standing: where the cameras' views cross, else the mean of all fixes since the player stood still (weighted by how sure each
@@ -567,7 +645,12 @@ local function solve(now, v)
     if #rays >= RAYS_MAX then table.remove(rays, 1) end
     rays[#rays + 1] = { q[1], q[2], q[3], q[4], q[5], wt }
     local rx, ry, rz, rs = DL.Cross(rays)
-    if rx then x, y, z, sigma = rx, ry, rz, rs end
+    if rx then
+      if math.abs(cp)>.5 and #rays>=4 then
+        DL.Calibrate(zoom,math.sqrt((rx-q[1])^2+(ry-q[2])^2)/cp,rs)
+      end
+      x,y,z,sigma=rx,ry,rz,rs
+    end
   end
   fix = fix or {}
   fix.x, fix.y, fix.z, fix.t, fix.rms, fix.sigma = x, y, z, now, rms, sigma
@@ -582,11 +665,17 @@ end
 -- (a turned camera finds the ones now in front)
 local PROBE_EVERY = 4
 local nSwitch = 0
+local reserve
 local function nextIndex(now)
   nSwitch = nSwitch + 1
   -- too few seen on the screen since the camera stood still: look for more first (6.17.0-beta15, 48 flight masters per map)
   local seen = 0
   for _, a in ipairs(anchors) do local r = a.r; if r and not r.clamped and r.t >= still then seen = seen + 1 end end
+  if reserve and seen<MIN_READ and nSwitch>=#anchors and now-(fix and fix.t or DL.startedAt)>4 then
+    for _,item in ipairs(reserve) do anchors[#anchors+1]=item end
+    stats.extraNodes=#reserve
+    reserve=nil
+  end
   local probe = (seen < MIN_READ and (not cam or now-fix.t>1.5)) or nSwitch % PROBE_EVERY == 0
   local pick, pickT
   for i, a in ipairs(anchors) do
@@ -677,7 +766,11 @@ local function update()
   if InCombatLockdown() then DL.Pause(); return end
   if DL.InstanceMap()~=mapId or not FLT.win:IsShown() then DL.Stop(); return end
   local reason=inspect(saved)
-  if reason then DL.Stop(reason); return end
+  if reason then
+    DL.conflicts=(DL.conflicts or 0)+1
+    DL.Stop("Tracking changed • "..reason)
+    return
+  end
   stage="navigation sampling"
   step(GetTime())
 end
@@ -708,6 +801,11 @@ local function start(id,cb,centerU,centerV,mode,resume)
     if resume.map~=id or not FLT.win:IsShown() then return false,"Atlas changed" end
     mode=resume.pin and "pin" or resume.quest and "borrow" or nil
   end
+  if busyUntil and GetTime()<busyUntil then
+    DL.conflicts=(DL.conflicts or 0)+1
+    return false,"Tracking busy • pause other live locators"
+  end
+  observed,changed=nil,nil
   local reason,quest,dormant,previousPin=inspect(nil,mode)
   if resume then
     local pin=resume.pin
@@ -723,6 +821,15 @@ local function start(id,cb,centerU,centerV,mode,resume)
     if n then anchors[#anchors + 1] = { id = nid, x = n[1], y = n[2], z = n[3] } end
   end
   if #anchors < MIN_READ then return false,"Too few flight nodes" end
+  -- Try additional known taxi references only after a prolonged loss.
+  local used={}
+  for _,node in ipairs(anchors) do used[node.id]=true end
+  reserve={}
+  for nid,node in pairs(FLT.DUNGEON_ANCHORS.nodes) do
+    if not used[nid] then reserve[#reserve+1]={id=nid,x=node[1],y=node[2],z=node[3]} end
+  end
+  table.sort(reserve,function(x,y) return x.id<y.id end)
+  wipe(distanceScale)
   borrowed,inactiveQuest,priorPin=quest,dormant,previousPin
   for k in pairs(stats) do stats[k]=k=="why" and "waiting" or 0 end
 

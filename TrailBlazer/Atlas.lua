@@ -98,7 +98,7 @@ local function scroll(d)
  list()
 end
 for i=1,12 do
- local b=button(chrome,18,55+(i-1)*33,202,"",function(self) a.select(self.name) a.following=a.data.map==a.instance() and a.points~=nil a.tick() end)
+ local b=button(chrome,18,55+(i-1)*33,202,"",function(self) a.select(self.name) a.confirmDoor(self.name) a.following=a.data.map==a.instance() and a.points~=nil a.tick() end)
  b:EnableMouseWheel(true)
  b:SetScript("OnMouseWheel",function(_,d) scroll(-3*d) end)
  rows[i]=b
@@ -226,6 +226,11 @@ board:SetScript("OnMouseDown",function(_,button)
   local d=(mx/scale-cx-x)^2+(my/scale-cy-y)^2
   if d<best then best,index=d,i end
  end
+ if IsShiftKeyDown and IsShiftKeyDown() then
+  for i,b in ipairs(a.data.bosses) do consider(i,b[2],b[3]) end
+  if index then a.command("route "..index) end
+  return
+ end
  if a.points then
   for i,p in ipairs(a.points) do consider(i,51200/3-p.y,51200/3-p.x) end
  else
@@ -284,6 +289,7 @@ function a.renderPlayer(u,v,sigma,age)
   if a.number(yaw) then player:orient(-math.sin(yaw),math.cos(yaw))
   else player:orient(0,0) end
  end
+ if sigma and not age and a.lastFix then u,v=a.corridor(u,v,sigma) end
  player:SetAlpha(age and math.max(.25,.8-.25*age) or 1)
  player:estimate(sigma~=nil)
  place(player,u,v)
@@ -300,8 +306,9 @@ function a.refresh()
    j=j+1
    local l=paths[j] or board:CreateLine(nil,"ARTWORK")
    paths[j]=l
-   l:SetThickness(k==a.branch and 3 or 1.5)
-   a.paint(l,k==a.branch and c.turquoise or c.rust)
+   local active=k==a.branch and (not a.goal or i/2<#a.points)
+   l:SetThickness(active and 3 or 1.5)
+   a.paint(l,active and c.turquoise or c.rust)
    l:SetStartPoint("CENTER",board,xy(p[i],p[i+1]))
    l:SetEndPoint("CENTER",board,xy(p[i+2],p[i+3]))
    l:Show()
@@ -314,11 +321,12 @@ function a.refresh()
   local m=markers[i] or label(board,0,0,30,17,"",c.ochre)
   markers[i]=m
   m:SetJustifyH("CENTER")
-  m:SetText(tostring(i))
+  m:SetText(a.kills[b[1]] and "X" or tostring(i))
   place(m,b[2],b[3])
   if d.map==389 and portraits[i] then
    local t=faces[i] or board:CreateTexture(nil,"ARTWORK",nil,5)
    faces[i]=t
+   t:SetAlpha(a.kills[b[1]] and .35 or 1)
    t:SetSize(25,25)
    if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID,t,portraits[i]) then
     place(t,b[2],b[3])
@@ -326,7 +334,7 @@ function a.refresh()
    end
    local f=names[i] or label(board,0,0,170,22,"",c.sand,"GameFontHighlightSmall")
    names[i]=f
-   f:SetText(i..". "..b[1])
+   f:SetText((a.kills[b[1]] and "Done • " or i..". ")..b[1])
    f:SetJustifyH("CENTER")
    f:ClearAllPoints()
    local x,y=xy(b[2],b[3])
@@ -350,7 +358,7 @@ function a.refresh()
    if r<dist then dist,near=r,b[1] end
   end
   note:SetText(("Segment %d/%d   •   Point %d/%d%s\n%s"):format(a.branch,#d.routes,a.index,#a.points,
-   (a.reversed and "   •   Reverse" or "")..(d.routes.approx and "   •   Approximate" or ""),dist<1600 and ("Near "..near) or "Gold = checkpoint    Turquoise = you    Blue = group"))
+   (a.reversed and "   •   Reverse" or "")..(d.routes.approx and "   •   Approximate" or ""),dist<1600 and ("Near "..near) or "Shift-click a boss to route    Blue = group"))
  else
   cursor:orient(0,0)
   place(cursor,boss and boss[2],boss and boss[3])
@@ -358,10 +366,13 @@ function a.refresh()
  end
  list()
 end
-function a.select(name,branch)
+function a.select(name,branch,keep)
  if not a.DUNGEON_MAPS[name] then return end
- a.release()
+ if not keep or name~=a.selected then a.release() end
  a.updatePins(nil)
+ a.goal=nil
+ a.height,a.floorLabel,a.floorID=nil,nil,nil
+ a.floorClock=nil
  a.selected,a.data,a.branch,a.index=name,a.DUNGEON_MAPS[name],branch or 1,1
  a.reversed=false
  a.points=a.walk(a.data,a.branch)

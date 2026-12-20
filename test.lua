@@ -580,3 +580,102 @@ local ux,vy=a.position(389)
 print("Stop replay",ux and ux+camera[2]-C,vy and vy+camera[1]-C)
 assert(ux and math.abs(ux+camera[2]-C)<.5 and math.abs(vy+camera[1]-C)<.5)
 cmd("locate off")
+
+-- Alpha 11. Generate perspective observations at different camera times.
+do
+ local obs={}
+ for i=1,12 do
+  local t=(i-6.5)*.025
+  local x,y,h=100+i*13,40*math.cos(i),20*math.sin(i)
+  local px,py=dl.Project(viewport,{t*5,t*2,0,t*.25,.05+t*.02},x,y,h)
+  obs[i]={x,y,h,reading={x=px,y=py,t=t}}
+ end
+ local fit,rms=dl.MotionFit(obs,{.1,.1,0,0,.05},viewport,0,5,2)
+ assert(fit and math.abs(fit[8]-.25)<.01 and rms<.2)
+ dl.Calibrate(10,5,.2)
+ assert(dl.Zoom(10)==10)
+ dl.Calibrate(10,9,.2)
+ assert(math.abs(dl.Zoom(10)-9.8)<.001)
+end
+for i=1,3 do pin=80+i now=now+.15 dl.Observe() end
+cmd("locate pin")
+assert(pin==83 and not dl.IsRunning() and dl.Report():find("busy"))
+now=now+3
+cmd("locate pin")
+assert(dl.IsRunning())
+local p1=a.points[1]
+local uu,vv=C-p1.y,C-p1.x
+a.lastFix={u=uu+2,v=vv-1,t=now,sigma=1,z=10}
+assert(a.learn("1"):find("saved"))
+local cu,cv=a.correct(uu+2,vv-1,10)
+assert(cu==uu and cv==vv and a.correct(uu+2,vv-1,40)==uu+2)
+cmd("segment 1")
+assert(dl.IsRunning())
+cmd("route next")
+assert(a.goal==1 and #a.points<57 and dl.IsRunning())
+local boss=a.data.bosses[1][1]
+combat=true
+f.scripts.OnEvent(f,"ENCOUNTER_END",1,boss,1,5,0)
+assert(not a.kills[boss])
+f.scripts.OnEvent(f,"BOSS_KILL",1,boss)
+assert(a.kills[boss] and a.goal==1)
+combat=false
+f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED")
+assert(a.goal==2 and not a.pendingBoss and not a.recordBoss(boss))
+cmd("done reset")
+cmd("route reset")
+assert(not next(a.kills) and not a.goal and #a.points==57)
+cmd("locate off")
+assert(pin==83)
+cmd("learn reset")
+assert(a.correct(uu+2,vv-1,10)==uu+2)
+a.endJoin()
+a.index=1
+C_Map.GetMapGroupID=function() return 17 end
+C_Map.GetMapGroupMembersInfo=function() return {{mapID=11},{mapID=1413}} end
+for i=1,3 do now=now+.6 a.level(uu,vv,10) end
+assert(a.floorLabel=="Floor 2" and not a.wrongLevel(1))
+C_Map.GetMapGroupID=nil
+now=now+.6
+a.level(uu,vv,31)
+assert(a.wrongLevel(1))
+local step,arrow,reason=a.follow(a.points,uu,vv,1)
+assert(step==1 and not arrow and reason:find("floor"))
+for i=1,3 do
+ zone(nil)
+ n,w,z,instance=100,200,0,0
+ a.rememberDoor()
+ n,w=nil,nil
+ GetSubZoneText=i<3 and function() return "Gallery of Treasures" end or noop
+ zone(189)
+ assert(a.selected=="Scarlet Monastery: Library" and a.compact)
+end
+zone(nil)
+n,w,z,instance=200,300,0,0
+a.rememberDoor()
+n,w=nil,nil
+zone(189)
+assert(not a.compact)
+zone(389)
+local snapshots,reports=0,0
+CheckThat={ActiveRun=noop,Snapshot=function(name,key,data)
+ assert(name=="TrailBlazer" and key=="nav" and data.instance==389 and data.locator==0)
+ snapshots=snapshots+1
+end,Report=function() reports=reports+1 end}
+a.checkThat()
+assert(snapshots==0 and reports==0)
+CheckThat.ActiveRun=function(name) return name=="TrailBlazer" and "Test" end
+a.checkThat()
+a.checkThat()
+assert(snapshots==2 and reports==8 and not a.checkError and not a.reported)
+CheckThat=nil
+print("Passed motion fitting, zoom, competing pins, corrections, objectives, floors, doors and optional reporting")
+pin=nil
+marker.GetCenter=noop
+cmd("locate pin")
+assert(dl.IsRunning())
+for i=1,350 do cycle() end
+assert(dl._stats().extraNodes>0 and not a.position(389))
+cmd("locate off")
+assert(not pin and not a.reported)
+print("Passed extended reference search without a false fix")

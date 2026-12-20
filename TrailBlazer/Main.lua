@@ -47,6 +47,7 @@ local function tick()
   local wasOpen=a.win:IsShown()
   a.release()
   previous=id
+  a.changeRun(id)
   a.hideNavigation()
   a.following=false
   local name=a.detect(id)
@@ -68,6 +69,7 @@ local function tick()
    if a.win:IsShown() and not a.following then showContext(name) end
   end
  end
+ a.progressBoss()
  local u,v,source,gu,gv,sigma,age=a.position(id)
  a.updatePins(id,u,v,sigma,age)
  local status
@@ -81,6 +83,7 @@ local function tick()
   status="|cffff9977Finding position • hold still and tilt toward the horizon|r"
  elseif a.DungeonLocator.reason and a.DungeonLocator.reason~="Stopped" then status="|cffff8176"..a.DungeonLocator.reason.."|r"
  else status="|cffff8176Position unavailable|r • try Locate or use Back / Next" end
+ if a.floorLabel and u then status=status.." • "..a.floorLabel end
  a.status:SetText(status)
  a.compactStatus(status)
  if not (a.following or db.queue[1]) then
@@ -90,7 +93,7 @@ local function tick()
  a.hud:Show()
  local route,mode,held
  if a.following then
-  a.target:SetText(a.selected)
+  a.target:SetText(a.goal and a.data.bosses[a.goal][1] or a.selected)
   if gu and a.points then
    local index,off
    if not a.joining then
@@ -168,7 +171,13 @@ function a.command(msg)
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
- if cmd=="locate" then
+ if cmd=="learn" then say(a.learn(arg)) return
+ elseif cmd=="route" then say(a.routeTo(arg)) return
+ elseif cmd=="done" then
+  if arg=="reset" then a.kills={} a.pendingBoss=nil a.refresh() return end
+  local b=a.data.bosses[tonumber(arg)]
+  if not b or not a.recordBoss(b[1]) then say("Select an undefeated boss number in this instance.") end
+ elseif cmd=="locate" then
   if arg=="pin" and a.points and a.instance()==a.data.map then
    a.following=true
    if not a.manual and not a.DungeonLocator.IsRunning() then a.startJoin() end
@@ -227,6 +236,7 @@ function a.command(msg)
    a.index=#points-a.index+1
    a.points=points
    a.reversed=not a.reversed
+   a.goal=nil
   end
   a.following=a.instance()==a.data.map
   a.open()
@@ -250,7 +260,11 @@ function a.command(msg)
   a.open()
   return
  elseif cmd=="segment" then
-  if #a.data.routes>0 then a.select(a.selected,a.branch%#a.data.routes+1) end
+  if #a.data.routes>0 then
+   local branch=arg=="" and a.branch%#a.data.routes+1 or tonumber(arg)
+   if not a.data.routes[branch] then say("Choose a listed segment number.") return end
+   a.select(a.selected,branch,true)
+  end
  elseif cmd=="follow" then
   if not a.points then say("Boss locations only. Use Back and Next.") return end
   if a.instance()~=a.data.map then say("Enter the selected instance to follow this route.") return end
@@ -269,16 +283,23 @@ function a.command(msg)
    a.select(found)
   end
   a.open() return
- else say(a.alias.." • rfc / locate [pin|borrow|off] / rejoin / atlas / go X Y / stop / probe") return end
+ else say(a.alias.." • route N / done N / learn N / locate / rejoin / atlas / go X Y / stop / probe") return end
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("ZONE_CHANGED")
+pcall(f.RegisterEvent,f,"BOSS_KILL")
+pcall(f.RegisterEvent,f,"ENCOUNTER_END")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 f:RegisterEvent("ZONE_CHANGED_INDOORS")
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
-f:SetScript("OnEvent",function(_,event)
+f:SetScript("OnEvent",function(_,event,...)
+ if a.db and (event=="BOSS_KILL" or event=="ENCOUNTER_END") then
+  local _,name,_,_,success=...
+  if event=="BOSS_KILL" or (a.number(success) and success==1) then a.recordBoss(name) end
+ end
  if event=="PLAYER_LOGIN" then
   TrailBlazerDB=TrailBlazerDB or {queue={},line=true}
   a.db=TrailBlazerDB
@@ -289,13 +310,19 @@ f:SetScript("OnEvent",function(_,event)
  end
  a.tick()
 end)
-local renderElapsed=0
+local renderElapsed,reportElapsed=0,0
 local function render()
  local x,y,_,_,_,sigma,age=a.estimate()
  a.renderPlayer(x,y,sigma,age)
 end
 f:SetScript("OnUpdate",function(_,dt)
  if not a.db then return end
+ reportElapsed=reportElapsed+dt
+ if reportElapsed>=.5 then
+  reportElapsed=0
+  if not previous then a.rememberDoor() end
+  a.checkThat()
+ end
  elapsed=elapsed+dt
  local tracking=a.DungeonLocator.IsRunning()
  if tracking and a.win:IsShown() and not InCombatLockdown() then
@@ -310,6 +337,7 @@ f:SetScript("OnUpdate",function(_,dt)
  end
  if elapsed<(tracking and .1 or .15) then return end
  elapsed=0
+ if previous and a.win:IsShown() and not tracking then a.DungeonLocator.Observe() end
  if a.win:IsShown() or a.hud:IsShown() or a.following or a.db.queue[1] then a.tick() end
 end)
 local taken={}

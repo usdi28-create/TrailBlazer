@@ -1,16 +1,30 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 10](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha10.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 11](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha11.zip) · [Routing research](RESEARCH.md)
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. This build has been tested offline. In-game accuracy is unverified.
 
+## Alpha 11 field guide
+
+- **Choose a destination.** Shift-click a boss or use `/tb route 1`. TrailBlazer highlights a recorded walk ending near that boss. The endpoint can be up to 45 horizontal yards from the marker. Check the terrain before approaching. Use `/tb route next` for the first undefeated boss with a walk or `/tb route reset` for the full selected segment.
+- **Track a clear.** Matching kill events mark bosses complete for this visit. After combat, guidance to a defeated objective switches to the next listed boss if a route is available. For missing or localized events use `/tb done 1`. Use `/tb done reset` to clear this visit's marks. Leaving the instance or reloading resets completion.
+- **Identify a wing.** TrailBlazer checks room names and can recognize an entrance after two confirmed visits from the same approach. If unsure, select your wing manually. The addon stores the approach and learned checkpoint data per character. Floor labels use map groups where available. A Z value is elevation. After repeated measurements, a floor or elevation mismatch near a checkpoint can pause advancement.
+- **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
+- **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
+
+### Optional CheckThat field test
+
+Copy the entire [Ragefire test string](tests/TrailBlazer-Ragefire-CheckThat.txt) into `/ct import` and run `/ct start TrailBlazer` outside the instance. Allow a second after each action for the next snapshot. The ten steps combine player observations with frame and navigation checks. The Locate steps assume native positioning is unavailable. Skip those steps if the client provides live coordinates.
+
+During an active TrailBlazer run only, the addon supplies CheckThat with navigation state and performance measurements. It sends no player names or coordinates to CheckThat. Snapshots update every half second. Selected metrics are logged every five seconds. These checks establish that navigation is active. Measuring actual error requires an independent known location. To regenerate and validate the plan, set `CHECK` to your CheckThat addon directory and run `lua5.1 tests/checkthat.lua` from this repository.
+
 ## Precision tracking
 
-Locate prioritizes visible flight nodes while moving or turning. It aligns sequential readings in time before estimating camera position. A constant-velocity Kalman filter estimates movement along each map axis and corrects the prediction when a new measurement arrives. The overlay can redraw the marker up to 60 times per second. Camera measurements arrive less often. Use `/tb probe` for the first fix time, accepted fixes per second, current observation age, estimated uncertainty and rejected spikes.
+Locate prioritizes visible flight nodes while moving or turning. It aligns sequential readings in time and tries a joint camera and motion fit when at least seven suitable readings are available. The moving window shortens when readings are plentiful. A prolonged shortage triggers a wider search for flight nodes. Stationary camera views can refine zoom calibration for the current session. A constant-velocity Kalman filter estimates movement along each map axis and corrects the prediction when a new measurement arrives. The overlay can redraw the marker up to 60 times per second. Camera measurements arrive less often. Use `/tb probe` for the first fix time, accepted fixes per second, current observation age, estimated uncertainty and rejected spikes.
 
-Only fresh, consistent measurements can advance checkpoints. The marker can move independently during brief gaps. Prediction stays within atlas bounds and stops at known room image coverage limits when starting on a tile. Tiles do not establish walkability. The addon cannot distinguish every wall, floor, or lava edge. It never forces a location onto the route.
+Only fresh, consistent measurements can advance checkpoints. The marker can move independently during brief gaps. Prediction stays within atlas bounds and stops at known room image coverage limits when starting on a tile. Tiles do not establish walkability. The addon cannot distinguish every wall, floor, or lava edge. Near an unambiguous recorded path, the displayed estimate can shift up to 0.75 yards toward the path. This visual adjustment does not advance checkpoints.
 
-### Offline replay on Alpha 10
+### Offline replay on Alpha 11
 
 The test projects simulated flight nodes from a known camera at 50 frames per second. It moves east at seven yards per second, turns south with a camera pan and small screen measurement noise, then stops. The first estimate took 0.84 seconds. These results describe one simulated route. Uncertainty shown in the game is a model estimate and can exceed the measured replay error.
 
@@ -56,7 +70,7 @@ Use `/trailblazer` or `/tbnav` if another addon owns `/tb`. The HUD and atlas ar
 | `/tb opacity 70` | Set atlas opacity from 40 to 100 percent. |
 | `/tb line` | Toggle the minimap line. |
 | `/tb atlas ragefire` | Preview the first matching entry. Select the correct wing manually in shared instances. |
-| `/tb segment` | Cycle the recorded paths for this instance. Select Follow to start. |
+| `/tb segment` | Cycle the recorded paths or use `/tb segment 2` to select one directly. Select Follow to start. |
 | `/tb boss 1` | Inspect a boss location or the closest recorded checkpoint on this segment. This can be on another level. |
 | `/tb rejoin` | Find the nearest stretch of the selected walk using your current position. |
 | `/tb follow` | Toggle guidance on the selected path while in the matching instance. |
@@ -74,7 +88,7 @@ When following a newly selected walk, TrailBlazer compares your position with th
 
 Outdoor A* covers Kalimdor and the Eastern Kingdoms. A bearing-only arrow is a direction, not a verified walk. Paths marked Estimated can have uncertain endpoint access. The grid penalizes water and rejects long continuous swims. It does not account for hostile creatures, doors, movement abilities, or every obstruction. No automatic travel between continents.
 
-The atlas includes 37 entries. Of those, 31 have walking segments and six have boss markers only. Hyjal Summit and Barrow Deeps are marker-only raid previews. Four maps have route geometry without boss markers. Some paths are approximate. Automatic guidance requires client coordinates or reliable estimates. Camera angle, zoom, terrain and client restrictions can impair estimates. Combat pauses guidance. Floors are not resolved. Outside Locate the addon leaves tracking targets alone. No messages are sent to other players and no movement is automated.
+The atlas includes 37 entries. Of those, 31 have walking segments and six have boss markers only. Hyjal Summit and Barrow Deeps are marker-only raid previews. Four maps have route geometry without boss markers. Some paths are approximate. Automatic guidance requires client coordinates or reliable estimates. Camera angle, zoom, terrain and client restrictions can impair estimates. Combat pauses guidance. Floor detection is partial and depends on client data and learned samples. Outside Locate the addon leaves tracking targets alone. No messages are sent to other players and no movement is automated.
 
 ## Build
 
