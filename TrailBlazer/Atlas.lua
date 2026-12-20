@@ -191,7 +191,7 @@ function a.startJoin()
  a.joining=a.points~=nil
 end
 function a.updatePins(id,u,v,sigma,age)
- locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
+ locate.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or a.DungeonLocator.Paused() and "Paused" or "Locate")
  if not win:IsShown() then return end
  for _,t in ipairs(pins) do t:Hide() end
  if not u then a.showJoin(nil) end
@@ -299,7 +299,7 @@ bar:Hide()
 button(chrome,147,10,73,"Overlay",function() a.command("overlay") end)
 function a.compactStatus(s)
  mini:SetText(s)
- toggle.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or "Locate")
+ toggle.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or a.DungeonLocator.Paused() and "Paused" or "Locate")
 end
 function a.showAtlas()
  local compact=a.compact

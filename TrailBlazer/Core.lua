@@ -84,7 +84,7 @@ function a.probe()
  if a.joinHint then print("TrailBlazer • "..a.joinHint) end
  local stats=a.DungeonLocator._stats()
  print(("TrailBlazer • locator %s • readings %d • solves %d • rejects %d"):format(
-  a.DungeonLocator.IsRunning() and "on" or "off",stats.reads,stats.solves,stats.rejected))
+  a.DungeonLocator.IsRunning() and "on" or a.DungeonLocator.Paused() and "combat pause" or "off",stats.reads,stats.solves,stats.rejected))
  print("TrailBlazer • "..a.DungeonLocator.Report().." • arrow "..(a.arrowMode or "off"))
  local build=GetBuildInfo and select(2,GetBuildInfo())
  print("TrailBlazer • build "..tostring(build or "?").." • instance "..value(id).." • UI map "..value(map))

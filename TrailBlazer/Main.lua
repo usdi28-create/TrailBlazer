@@ -21,12 +21,13 @@ local function tick()
  if not a.db then return end
  local db=a.db
  if InCombatLockdown() then
-  a.release()
+  a.DungeonLocator.Pause()
   a.hideNavigation()
   a.updatePins(nil)
-  a.compactStatus("Paused during combat")
-  a.status:SetText("Position paused during combat")
-  a.message:SetText("Paused during combat")
+  local msg=a.DungeonLocator.Paused() and "Combat • will retry after combat" or "Paused during combat"
+  a.compactStatus(msg)
+  a.status:SetText(msg)
+  a.message:SetText(msg)
   return
  end
  local id=a.instance()
@@ -133,6 +134,7 @@ end
 function a.command(msg)
  if not a.db then return end
  local cmd,arg=msg:lower():match("^%s*(%S*)%s*(.-)%s*$")
+ if cmd=="locate" and arg=="off" then say(a.locate("off")) a.tick() return end
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
@@ -149,7 +151,10 @@ function a.command(msg)
   return
  elseif cmd=="rfc" then
   if a.instance()~=previous then a.tick() end
-  if a.instance()==389 then a.select("Ragefire Chasm") a.following=true a.open() return end
+  if a.instance()==389 then
+   if a.selected~="Ragefire Chasm" or not (a.DungeonLocator.IsRunning() or a.DungeonLocator.Paused()) then a.select("Ragefire Chasm") end
+   a.following=true a.open() return
+  end
   waypoint(1454,53,48.9,"Ragefire • Orgrimmar",false,true)
  elseif cmd=="go" or cmd=="add" then
   local x,y=arg:match("^([%d.]+)[,%s]+([%d.]+)$")
@@ -220,7 +225,7 @@ function a.command(msg)
    a.select(found)
   end
   a.open() return
- else say(a.alias.." • go X Y / add X Y / rfc / atlas [name] / line / next / stop / probe") return end
+ else say(a.alias.." • rfc / locate [pin|borrow|off] / rejoin / atlas / go X Y / stop / probe") return end
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")

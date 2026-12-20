@@ -65,7 +65,7 @@ local rays = {}
 local RAYS_MAX = 40
 local cam          -- last solved camera { x, y, z, yaw, pitch }
 local saved, markerAlpha, markerFrame
-local paused = false -- resting in combat (6.18.0-beta6, see the driver)
+local paused -- one-shot resume permission for the current atlas session
 local stats = { reads = 0, on = 0, clamped = 0, invalid = 0, solves = 0, rejected = 0, why = "-" }
 
 local driver = CreateFrame("Frame")
@@ -577,7 +577,18 @@ function DL.CameraYaw()
   if running and cam and fix and GetTime()-fix.t<.6 and FLT.number(cam.yaw) then return cam.yaw end
 end
 function DL.FixAge() if running and fix then return GetTime() - fix.t end end
-function DL.Paused() return running and paused end -- resting in combat (beta6)
+function DL.Paused() return paused~=nil end
+function DL.Pause()
+  if not running then return end
+  local session={map=mapId,pin=priorPin,quest=borrowed}
+  local ok,owned=pcall(owns,saved)
+  DL.Stop("Paused for combat")
+  if ok and owned and DL.reason=="Paused for combat" then
+    paused=session
+  elseif not owned then
+    DL.reason="Tracking changed before combat"
+  end
+end
 function DL._stats() return stats end -- tests
 function DL.Steep() return running and clampRun > #(anchors or {}) and (not fix or GetTime() - fix.t > 5) end
 
@@ -610,7 +621,8 @@ end
 
 
 local function update()
-  if InCombatLockdown() or DL.InstanceMap()~=mapId or not FLT.win:IsShown() then DL.Stop(); return end
+  if InCombatLockdown() then DL.Pause(); return end
+  if DL.InstanceMap()~=mapId or not FLT.win:IsShown() then DL.Stop(); return end
   local reason=inspect(saved)
   if reason then DL.Stop(reason); return end
   stage="navigation sampling"
@@ -632,14 +644,25 @@ end)
 
 -- start for the instance map id with cb(u, v, z, sigma) on every new position; false when it cannot run
 
-local function start(id,cb,centerU,centerV,mode)
+local function start(id,cb,centerU,centerV,mode,resume)
   local missing=checkAPI()
   if missing then return false,missing end
   if InCombatLockdown() then return false,"Combat" end
   if DL.InstanceMap()~=id then return false,"Wrong instance" end
   local ids=FLT.DUNGEON_ANCHORS.maps[id]
   if not ids then return false,"No flight nodes for this map" end
+  if resume then
+    if resume.map~=id or not FLT.win:IsShown() then return false,"Atlas changed" end
+    mode=resume.pin and "pin" or resume.quest and "borrow" or nil
+  end
   local reason,quest,dormant,previousPin=inspect(nil,mode)
+  if resume then
+    local pin=resume.pin
+    if reason or resume.quest~=quest or (pin and (not previousPin or pin.kind~=previousPin.kind or pin.id~=previousPin.id))
+        or (not pin and previousPin) then
+      return false,"Tracking changed • "..FLT.alias.." probe"
+    end
+  end
   if reason then return false,reason end
   anchors = {}
   for _, nid in ipairs(ids) do
@@ -670,7 +693,15 @@ local function start(id,cb,centerU,centerV,mode)
   return true
 end
 
+function DL.Resume(id,cb,u,v)
+  if not paused or InCombatLockdown() then return end
+  local session=paused
+  paused=nil
+  return DL.Start(id,cb,u,v,nil,session)
+end
+
 function DL.Start(...)
+  paused=nil
   if running then return true end
   DL.reason=nil
   stage="startup"
@@ -682,6 +713,8 @@ function DL.Start(...)
 end
 
 function DL.Stop(reason)
+  if paused then DL.reason=reason or "Stopped" end
+  paused=nil
   if not running then return end
   DL.reason=reason or "Stopped"
   running,onFix=false,nil

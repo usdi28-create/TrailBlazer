@@ -26,7 +26,11 @@ local function accept(u,v,z,sigma)
  last=p
 end
 function a.locate(mode)
- if dl.IsRunning() then a.release() return "Locator off" end
+ if mode=="off" then a.release() return "Locator off" end
+ if dl.IsRunning() then
+  if mode=="pin" or mode=="borrow" then return "Locator already running" end
+  a.release() return "Locator off"
+ end
  if a.instance()~=a.data.map then return "Open your current instance first." end
  if a.unit("player",a.data.map) then return "Live coordinates available." end
  a.showAtlas()
@@ -44,9 +48,13 @@ function a.position(id)
  if id~=a.data.map then a.release() return end
  local u,v,_,src=a.unit("player",id)
  if u then
-  if dl.IsRunning() then a.release() end
+  if dl.IsRunning() or dl.Paused() then a.release() end
   x,y=u,v
   return x,y,src,u,v
+ end
+ if dl.Paused() then
+  local b=a.data.bounds
+  dl.Resume(id,accept,(b[1]+b[3])/2,(b[2]+b[4])/2)
  end
  if not dl.IsRunning() or not last then return end
  local age=GetTime()-last.t

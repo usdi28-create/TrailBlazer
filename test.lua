@@ -347,3 +347,49 @@ GetPlayerFacing=savedFacing
 a.tick()
 assert(a.arrowMode=="Player" and not a.reported)
 print("Passed north-up fallback and restoration of player facing")
+
+-- A fight at checkpoint 39 with the borrowed pin in the user's screenshot.
+n,w,z=nil,nil,nil
+kind,pin=2,84
+a.index=39
+a.endJoin()
+cmd("locate pin")
+cmd("locate pin")
+cmd("rfc")
+assert(dl.IsRunning() and a.index==39)
+combat=true
+cycle()
+f.scripts.OnEvent(f,"PLAYER_REGEN_DISABLED")
+a.tick()
+assert(dl.Paused() and not dl.IsRunning() and pin==84 and not a.guide.visible)
+combat=false
+f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED")
+assert(dl.IsRunning() and not dl.Paused() and a.index==39 and not a.position(389))
+combat=true
+a.tick()
+assert(pin==84)
+pin=87
+combat=false
+a.tick()
+assert(pin==87 and not dl.IsRunning() and not dl.Paused() and dl.Report():find("Tracking changed"))
+cmd("locate pin")
+combat=true
+a.tick()
+cmd("locate off")
+combat=false
+a.tick()
+assert(pin==87 and not dl.IsRunning() and not dl.Paused())
+pin=nil
+cmd("locate")
+combat=true
+a.tick()
+combat=false
+a.tick()
+assert(dl.IsRunning() and a.index==39)
+combat=true
+a.tick()
+a.win.scripts.OnHide()
+combat=false
+a.tick()
+assert(not dl.IsRunning() and not pin and not a.reported)
+print("Passed combat recovery at 39/57, changed pin, cancel, idle tracker and atlas close")
