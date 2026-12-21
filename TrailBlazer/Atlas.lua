@@ -180,70 +180,200 @@ local cursor=arrow(c.ochre,7,false)
 local player=arrow(c.turquoise,11,true)
 a.playerMarker,a.checkpointMarker=player,cursor
 local entry=pin(c.sand,7)
-local function xy(u,v)
- local x,y,r,b=unpack(a.data.bounds)
- local s=math.min(500/(r-x),321/(b-y))
- return (u-(x+r)*.5)*s,((b+y)*.5-v)*s
-end
-local rooms,shown={},nil
-local function terrain(d)
- if shown==d then return end
- shown=d
- for _,t in ipairs(rooms) do t:Hide() end
- local l,top,r,b=unpack(d.bounds)
- local k=math.min(500/(r-l),321/(b-top))
- local n=0
- for _,p in ipairs(a.rooms[d.map] or {}) do
+local xy=a.xy
+a.board=board
+local controls=at(CreateFrame("Frame",nil,board),5,5,222,29)
+a.floorControls=controls
+controls:SetFrameLevel((board:GetFrameLevel() or 1)+5)
+local floorButton=button(controls,0,0,149,"",function(_,key)
+ local i=a.manualFloor or a.pageIndex
+ if key=="RightButton" or i>=#a.data.pages then a.setFloor(nil) else a.setFloor(i+1) end
+end)
+floorButton:RegisterForClicks("LeftButtonUp","RightButtonUp")
+floorButton:SetScript("OnEnter",function(self)
+ GameTooltip:SetOwner(self,"ANCHOR_BOTTOM")
+ GameTooltip:AddLine(a.data.pages[a.pageIndex].title)
+ GameTooltip:AddLine("Click for next floor • Right-click for Auto")
+ GameTooltip:AddLine("Wheel to zoom • Drag to pan")
+ GameTooltip:Show()
+end)
+floorButton:SetScript("OnLeave",function() GameTooltip:Hide() end)
+local artButton=button(controls,153,0,69,"Paper",function()
+ local page=a.data.pages[a.pageIndex]
+ local nextArt=not a.paper and "paper" or a.paper=="paper" and page.id==1030011 and "talus" or nil
+ a.resetView()
+ a.paper=nextArt
+ a.refresh()
+end)
+a.floorButton,a.artButton=floorButton,artButton
+local followFloor=button(controls,226,0,94,"Use route",function(self)
+ if not InCombatLockdown() then a.usePageRoute(self.branch) end
+end)
+local home=button(board,473,5,60,"Reset",function() a.resetView() a.refresh() end)
+local credit=label(board,6,334,505,24,"",c.sand,"GameFontHighlightSmall")
+local tiles,walls={},{}
+local paper=board:CreateTexture(nil,"BORDER")
+paper:SetPoint("CENTER",board,"CENTER")
+paper:SetSize(530,353)
+local function terrain()
+ local page=a.planView()
+ local file=a.paperFile(page,a.paper=="talus")
+ if not file then a.paper=nil end
+ floorButton.caption:SetText((a.manualFloor and "" or "Auto ")..a.pageIndex.."/"..#a.data.pages.." "..page.title)
+ floorButton:SetShown(#a.data.pages>1 and not a.paper)
+ artButton:SetShown(file~=nil)
+ artButton.caption:SetText(a.paper and (a.paper=="paper" and page.id==1030011 and "Talus" or "Terrain") or "Paper")
+ home:SetShown(a.zoom>1)
+ followFloor:Hide()
+ if not a.paper and a.pageIndex~=a.routeFloor() then
+  for i,path in ipairs(a.data.routes) do
+   if path.page==a.pageIndex then
+    followFloor.branch=i
+    followFloor.caption:SetText("Use route "..i)
+    followFloor:Show()
+    break
+   end
+  end
+ end
+ for _,t in ipairs(tiles) do t:Hide() end
+ for _,l in ipairs(walls) do l:Hide() end
+ paper:Hide()
+ credit:Hide()
+ if a.paper then
+  if paper:SetTexture(file)~=false then
+   paper:SetTexCoord(0,1,0,.66650390625)
+   paper:Show()
+   credit:SetText("Map by Santiago Reyes • "..(a.paper=="talus" and "Prismatic Talus" or page.title).." • Reference only")
+   credit:Show()
+   return
+  end
+  a.paper=nil
+ end
+ local n,missing=0,0
+ for _,p in ipairs(page.tiles) do
   local x,y=xy(p[2],p[3])
-  local w,h=p[4]*k,p[5]*k
-  if math.abs(x)<269+(w+h)/2 and math.abs(y)<182+(w+h)/2 then
+  local w,h=p[4]*a.viewScale,p[5]*a.viewScale
+  if x<269 and x+w> -269 and y> -182 and y-h<182 then
    n=n+1
-   local t=rooms[n] or board:CreateTexture(nil,"BORDER")
-   rooms[n]=t
-   t:SetDrawLayer("BORDER",math.max(-8,math.min(7,p[7])))
+   local t=tiles[n] or board:CreateTexture(nil,"BORDER")
+   tiles[n]=t
+   t:SetDrawLayer("BORDER",math.max(-8,math.min(7,p[14])))
    t:ClearAllPoints()
-   t:SetPoint("CENTER",board,"CENTER",x,y)
-   local turn=a.quarter(p[6])
-   t:SetRotation(0)
-   t:SetTexCoord(unpack(a.turns[turn or 0]))
-   if not turn then t:SetRotation(p[6])
-   elseif turn%2==1 then w,h=h,w end
-   t:SetSize(w+.5,h+.5)
-   t:SetTexture(p[1])
+   t:SetPoint("CENTER",board,"CENTER",x+w/2,y-h/2)
+   t:SetSize(w+.35,h+.35)
+   if t:SetTexture(p[1],"CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE","TRILINEAR")==false then missing=missing+1 end
+   t:SetTexCoord(unpack(p,6,13))
    t:SetVertexColor(.87,.87,.87,1)
    t:Show()
   end
  end
+ if missing>0 then credit:SetText("Some map textures are missing on this client") credit:Show() end
+ if page.boxes then
+  credit:SetText("Underbelly • room diagram, approximate boundaries")
+  credit:Show()
+  local j=0
+  for _,q in ipairs(page.boxes) do
+   for i=1,7,2 do
+    j=j+1
+    local l=walls[j] or board:CreateLine(nil,"BORDER")
+    walls[j]=l
+    local k=(i+1)%8+1
+    l:SetStartPoint("CENTER",board,xy(q[i],q[i+1]))
+    l:SetEndPoint("CENTER",board,xy(q[k],q[k+1]))
+    l:SetThickness(2)
+    a.paint(l,c.sand,.60)
+    l:Show()
+   end
+  end
+ end
 end
-local portraits={11611,7970,11429,2007}
-local faces,names={},{}
-board:EnableMouse(true)
-board:SetScript("OnMouseDown",function(_,button)
- if InCombatLockdown() then return end
- if button=="RightButton" then a.command("reverse") return end
- local mx,my=GetCursorPosition()
+local function relative()
+ local x,y=GetCursorPosition()
  local cx,cy=board:GetCenter()
- local scale=board:GetEffectiveScale()
+ local s=board:GetEffectiveScale()
+ return x/s-cx,y/s-cy
+end
+board:EnableMouseWheel(true)
+board:SetScript("OnMouseWheel",function(_,delta) a.zoomAt(delta,relative()) end)
+board:RegisterForDrag("LeftButton")
+board:SetScript("OnDragStart",function()
+ if a.zoom<=1 or a.paper then return end
+ local x,y=relative()
+ local ox,oy=a.panX,a.panY
+ local elapsed=0
+ board:SetScript("OnUpdate",function(_,dt)
+  elapsed=elapsed+dt
+  if elapsed<1/30 then return end
+  elapsed=0
+  local u,v=relative()
+  a.pan(ox+u-x,oy+v-y)
+  a.refresh()
+ end)
+end)
+local function endDrag() board:SetScript("OnUpdate",nil) end
+board:SetScript("OnDragStop",endDrag)
+board:SetScript("OnHide",endDrag)
+local function choose(_,button)
+ if InCombatLockdown() or a.paper then return end
+ if button=="RightButton" then a.command("reverse") return end
+ local mx,my=relative()
  local best,index=18^2
  local function consider(i,u,v)
   local x,y=xy(u,v)
-  local d=(mx/scale-cx-x)^2+(my/scale-cy-y)^2
+  local d=(mx-x)^2+(my-y)^2
   if d<best then best,index=d,i end
  end
- if IsShiftKeyDown and IsShiftKeyDown() then
-  for i,b in ipairs(a.data.bosses) do consider(i,b[2],b[3]) end
-  if index then a.command("route "..index) end
-  return
- end
- if a.points then
+ local shift=IsShiftKeyDown and IsShiftKeyDown()
+ if shift or not a.points then
+  for i,b in ipairs(a.data.bosses) do if a.onPage(b.page) then consider(i,b[2],b[3]) end end
+  if shift then if index then a.command("route "..index) end return end
+ elseif a.onPage(a.routeFloor()) then
   for i,p in ipairs(a.points) do consider(i,51200/3-p.y,51200/3-p.x) end
- else
-  for i,b in ipairs(a.data.bosses) do consider(i,b[2],b[3]) end
  end
  if index then a.endJoin() a.manual=true a.index=index a.refresh() a.tick() end
+end
+local downX,downY
+board:SetScript("OnMouseDown",function() downX,downY=relative() end)
+board:SetScript("OnMouseUp",function(self,key)
+ local x,y=relative()
+ if downX and (x-downX)^2+(y-downY)^2<16 then choose(self,key) end
+ downX=nil
 end)
+local portraits={11611,7970,11429,2007}
+local faces,names,marks={},{},{}
+local hover=CreateFrame("Frame",nil,board)
+local hoverTime,hoverBoss=0,nil
+local function clearHover()
+ if hoverBoss and GameTooltip:IsOwned(board) then GameTooltip:Hide() end
+ hoverBoss=nil
+end
+hover:SetScript("OnUpdate",function(_,dt)
+ hoverTime=hoverTime+dt
+ if hoverTime<.1 then return end
+ hoverTime=0
+ if not board:IsMouseOver() or a.paper then clearHover() return end
+ local x,y=relative()
+ local near,best=nil,15^2
+ for i,b in ipairs(a.data.bosses) do
+  if a.onPage(b.page) then
+   local bx,by=xy(b[2],b[3])
+   local dist=(x-bx)^2+(y-by)^2
+   if dist<best then best,near=dist,b end
+  end
+ end
+ if near==hoverBoss then return end
+ clearHover()
+ if near then
+  hoverBoss=near
+  GameTooltip:SetOwner(board,"ANCHOR_CURSOR")
+  GameTooltip:AddLine(near[1],1,.78,.4)
+  GameTooltip:AddLine(a.kills[near[1]] and "Defeated" or #a.data.routes>0 and "Shift-click to find a route" or "Location only")
+  GameTooltip:Show()
+ end
+end)
+hover:SetScript("OnHide",clearHover)
 local function place(t,u,v)
- if not u then t:Hide() return end
+ if a.paper or not u then t:Hide() return end
  local x,y=xy(u,v)
  if math.abs(x)>265 or math.abs(y)>177 then t:Hide() return end
  t:ClearAllPoints()
@@ -252,7 +382,7 @@ local function place(t,u,v)
 end
 local joinPin=pin({1,.48,.14},12)
 function a.showJoin(leg)
- place(joinPin,leg and leg.u,leg and leg.v)
+ place(joinPin,a.onPage(a.routeFloor()) and leg and leg.u,leg and leg.v)
  if leg then cursor:Hide() else a.joinHint=nil end
 end
 function a.endJoin()
@@ -271,7 +401,7 @@ function a.updatePins(id,u,v,sigma,age)
  player:Hide()
  for _,t in pairs(pins) do t:Hide() end
  if not u then a.showJoin(nil) end
- if id~=a.data.map or InCombatLockdown() then return end
+ if not a.livePage() or id~=a.data.map or InCombatLockdown() then return end
  local raid=IsInRaid()
  for i=1,(raid and 40 or 4) do
   local unit=(raid and "raid" or "party")..i
@@ -286,7 +416,7 @@ function a.updatePins(id,u,v,sigma,age)
  a.renderPlayer(u,v,sigma,age)
 end
 function a.renderPlayer(u,v,sigma,age)
- if not u then player:Hide() player:orient(0,0) return end
+ if not a.livePage() or not u then player:Hide() player:orient(0,0) return end
  if not age then
   local yaw=a.read(GetPlayerFacing)
   if not a.number(yaw) then yaw=a.DungeonLocator.CameraYaw() end
@@ -300,53 +430,82 @@ function a.renderPlayer(u,v,sigma,age)
 end
 function a.refresh()
  local d=a.data
- terrain(d)
+ terrain()
+ player:Hide()
+ joinPin:Hide()
+ for _,t in pairs(pins) do t:Hide() end
  title:SetText(d.name.."   •   "..(d.raid and "Raid" or "Dungeon"))
  lineButton.caption:SetText(a.db.line and "Minimap on" or "Minimap off")
  local j=0
  for _,l in ipairs(paths) do l:Hide() end
  for k,p in ipairs(d.routes) do
-  for i=2,#p-3,2 do
-   j=j+1
-   local l=paths[j] or board:CreateLine(nil,"ARTWORK")
-   paths[j]=l
-   local active=k==a.branch and (not a.goal or i/2<#a.points)
-   l:SetThickness(active and 3 or 1.5)
-   a.paint(l,active and c.turquoise or c.rust)
-   l:SetStartPoint("CENTER",board,xy(p[i],p[i+1]))
-   l:SetEndPoint("CENTER",board,xy(p[i+2],p[i+3]))
-   l:Show()
-  end
- end
- for _,m in ipairs(markers) do m:Hide() end
- for _,t in ipairs(faces) do t:Hide() end
- for _,t in ipairs(names) do t:Hide() end
- for i,b in ipairs(d.bosses) do
-  local m=markers[i] or label(board,0,0,30,17,"",c.ochre)
-  markers[i]=m
-  m:SetJustifyH("CENTER")
-  m:SetText(a.kills[b[1]] and "X" or tostring(i))
-  place(m,b[2],b[3])
-  if d.map==389 and portraits[i] then
-   local t=faces[i] or board:CreateTexture(nil,"ARTWORK",nil,5)
-   faces[i]=t
-   t:SetAlpha(a.kills[b[1]] and .35 or 1)
-   t:SetSize(25,25)
-   if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID,t,portraits[i]) then
-    place(t,b[2],b[3])
-    m:Hide()
+  if a.onPage(p.page) then
+   for i=2,#p-3,2 do
+    j=j+1
+    local l=paths[j] or board:CreateLine(nil,"ARTWORK")
+    paths[j]=l
+    local active=k==a.branch and (not a.goal or i/2<#a.points)
+    l:SetThickness(active and 3 or 1.5)
+    a.paint(l,active and c.turquoise or c.rust)
+    l:SetStartPoint("CENTER",board,xy(p[i],p[i+1]))
+    l:SetEndPoint("CENTER",board,xy(p[i+2],p[i+3]))
+    l:Show()
    end
-   local f=names[i] or label(board,0,0,170,22,"",c.sand,"GameFontHighlightSmall")
-   names[i]=f
-   f:SetText((a.kills[b[1]] and "Done • " or i..". ")..b[1])
-   f:SetJustifyH("CENTER")
-   f:ClearAllPoints()
-   local x,y=xy(b[2],b[3])
-   f:SetPoint("CENTER",board,"CENTER",x+(i==3 and -40 or i==4 and 26 or 0),y+(i==3 and 20 or -20))
-   f:Show()
   end
  end
- place(entry,d.entrance and d.entrance[1],d.entrance and d.entrance[2])
+ for _,m in pairs(markers) do m:Hide() end
+ for _,t in pairs(faces) do t:Hide() end
+ for _,t in pairs(names) do t:Hide() end
+ for i,b in ipairs(d.bosses) do
+  if a.onPage(b.page) then
+   local m=markers[i] or label(board,0,0,30,17,"",c.ochre)
+   markers[i]=m
+   m:SetJustifyH("CENTER")
+   m:SetText(a.kills[b[1]] and "X" or tostring(i))
+   place(m,b[2],b[3])
+   local portrait=b.portrait or (d.map==389 and portraits[i])
+   if portrait then
+    local t=faces[i] or board:CreateTexture(nil,"ARTWORK",nil,5)
+    faces[i]=t
+    t:SetAlpha(a.kills[b[1]] and .35 or 1)
+    t:SetSize(23,23)
+    if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID,t,portrait) then
+     place(t,b[2],b[3])
+     if d.map==389 then m:Hide() else place(m,b[2],b[3]+14/a.viewScale) end
+    end
+   end
+   if d.map==389 then
+    local f=names[i] or label(board,0,0,170,22,"",c.sand,"GameFontHighlightSmall")
+    names[i]=f
+    f:SetText((a.kills[b[1]] and "Done • " or i..". ")..b[1])
+    f:SetJustifyH("CENTER")
+    f:ClearAllPoints()
+    local x,y=xy(b[2],b[3])
+    f:SetPoint("CENTER",board,"CENTER",x+(i==3 and -40 or i==4 and 26 or 0),y+(i==3 and 20 or -20))
+    f:Show()
+   end
+  end
+ end
+ for _,t in pairs(marks) do t:Hide() end
+ local used={}
+ local function mark(i,text,u,v)
+  local x,y=xy(u,v)
+  if math.abs(x)>237 or math.abs(y)>163 then return end
+  for _,pos in ipairs(used) do if math.abs(pos[1]-x)<60 and math.abs(pos[2]-y)<15 then return end end
+  used[#used+1]={x,y}
+  local t=marks[i] or label(board,0,0,76,18,"",c.ochre,"GameFontHighlightSmall")
+  marks[i]=t
+  t:SetJustifyH("CENTER")
+  t:SetText(text)
+  place(t,u,v-11/a.viewScale)
+ end
+ if d.entrance and a.onPage(d.pages.entryPage or 1) then
+  mark(0,d.pages.start and "Start" or "In / Out",d.entrance[1],d.entrance[2])
+ end
+ for i,m in ipairs(d.pages.marks) do
+  if a.onPage(m.page) then mark(i,m[1],m[2],m[3]) end
+ end
+ place(entry,a.onPage(d.pages.entryPage or 1) and d.entrance and d.entrance[1],d.entrance and d.entrance[2])
  local p=a.points and a.points[a.index]
  local boss=d.bosses[a.index]
  if p then
@@ -354,18 +513,18 @@ function a.refresh()
   local from,to=p,a.points[a.index+1]
   if not to then from,to=a.points[a.index-1],p end
   cursor:orient(from.y-to.y,to.x-from.x)
-  place(cursor,u,v)
+  place(cursor,a.onPage(a.routeFloor()) and u,v)
   if a.joining and a.following then cursor:Hide() end
   local near,dist="",math.huge
   for _,b in ipairs(d.bosses) do
    local r=(b[2]-u)^2+(b[3]-v)^2
-   if r<dist then dist,near=r,b[1] end
+   if b.page==a.routeFloor() and r<dist then dist,near=r,b[1] end
   end
   note:SetText(("Segment %d/%d   •   Point %d/%d%s\n%s"):format(a.branch,#d.routes,a.index,#a.points,
    (a.reversed and "   •   Reverse" or "")..(d.routes.approx and "   •   Approximate" or ""),dist<1600 and ("Near "..near) or "Shift-click a boss to route    Blue = group"))
  else
   cursor:orient(0,0)
-  place(cursor,boss and boss[2],boss and boss[3])
+  place(cursor,boss and a.onPage(boss.page) and boss[2],boss and boss[3])
   note:SetText(("Boss %d/%d   •   %s\nLocations only • no walking path"):format(a.index,#d.bosses,boss and boss[1] or "Unknown"))
  end
  list()
@@ -377,6 +536,7 @@ function a.select(name,branch,keep)
  a.goal=nil
  a.height,a.floorLabel,a.floorID=nil,nil,nil
  a.floorClock=nil
+ a.resetPages()
  a.selected,a.data,a.branch,a.index=name,a.DUNGEON_MAPS[name],branch or 1,1
  a.reversed=false
  a.points=a.walk(a.data,a.branch)

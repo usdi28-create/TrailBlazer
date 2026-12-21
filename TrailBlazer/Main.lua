@@ -80,6 +80,7 @@ local function tick()
  a.progressBoss()
  local u,v,source,gu,gv,sigma,age=a.position(id)
  a.hasPosition=gu~=nil
+ a.sampleFloor(id)
  a.updatePins(id,u,v,sigma,age)
  local status
  if not id then status="Preview • "..a.alias.." go 45 62 starts a local waypoint"
@@ -103,7 +104,10 @@ local function tick()
  local route,mode,held
  if a.following then
   a.target:SetText(a.goal and a.data.bosses[a.goal][1] or a.selected)
-  if gu and a.points then
+  if a.detectedFloor and a.detectedFloor~=a.routeFloor() then
+   a.lastBearing=nil
+   mode="On floor "..a.detectedFloor.." • route on floor "..a.routeFloor()
+  elseif gu and a.points then
    local index,off
    if not a.joining then
     index,route,mode,off=a.follow(a.points,gu,gv,a.index)
@@ -194,6 +198,13 @@ function a.command(msg)
   a.tick()
   return
  end
+ if cmd=="floor" then
+  local n=tonumber(arg)
+  if arg~="auto" and not a.data.pages[n] then say("Choose floor 1–"..#a.data.pages.." or auto") return end
+  a.setFloor(n)
+  a.open()
+  return
+ end
  if cmd=="measure" then say(a.benchmark(arg)) return end
  if cmd=="learn" then say(a.learn(arg)) return
  elseif cmd=="route" then say(a.routeTo(arg)) return
@@ -274,6 +285,8 @@ function a.command(msg)
   local i=tonumber(arg)
   local b=i and a.data.bosses[i]
   if not b then say("Use a boss number shown on the atlas.") return end
+  a.manualFloor=b.page
+  if a.points and b.page~=a.routeFloor() then a.following=false a.open() say(b[1].." • floor "..b.page) return end
   if a.points then
    a.endJoin()
    a.manual=true
@@ -311,7 +324,7 @@ function a.command(msg)
    a.select(found)
   end
   a.open() return
- else say(a.alias.." • route N / done N / learn N / auto / arrow / locate / rejoin / atlas / go X Y / stop / probe") return end
+ else say(a.alias.." • route N / done N / floor N / auto / arrow / locate / rejoin / atlas / go X Y / stop / probe") return end
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")

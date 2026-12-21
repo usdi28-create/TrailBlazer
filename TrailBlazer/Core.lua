@@ -11,9 +11,15 @@ function a.number(x)
  return not (issecretvalue and issecretvalue(x)) and type(x)=="number" and x==x and math.abs(x)<10000000
 end
 local maps=a.DUNGEON_MAPS
--- For these four instances only route geometry is bundled.
-for name,id in pairs({["Alcaz Prison"]=2994,["The Drowned City"]=2970,["Shaper's Terrace"]=3001,["Krol'dok Stronghold"]=3039}) do
- maps[name]={map=id,bosses={}}
+for name,pages in pairs(a.pages) do
+ local d=maps[name] or {map=pages.map}
+ maps[name]=d
+ d.pages,d.bosses=pages,pages.bosses
+ d.entrance=d.entrance or pages.start
+ if name~="Ragefire Chasm" then
+  pages.paths.approx=pages.approx
+  a.DUNGEON_ROUTES[name]=pages.paths
+ else a.DUNGEON_ROUTES[name][1].page=1 end
 end
 a.names={}
 local matches={}
@@ -26,6 +32,12 @@ for name,d in pairs(maps) do
  local function include(i,j)
   x,y=math.min(i,x),math.min(j,y)
   u,v=math.max(i,u),math.max(j,v)
+ end
+ if #d.pages>1 or not d.bounds then
+  for _,page in ipairs(d.pages) do
+   local l,t,r,b=unpack(page.bounds)
+   include(l,t) include(r,b)
+  end
  end
  if d.bounds then include(d.bounds[1],d.bounds[2]) include(d.bounds[3],d.bounds[4]) end
  for _,p in ipairs(d.routes) do

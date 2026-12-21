@@ -8,3 +8,13 @@ TrailBlazer 1.0.0 Alpha 2 adapts compass drawing and terrain scheduling from the
 
 - Alpha 2 adapts DungeonLocator.lua, DungeonAnchors.lua and DungeonEdge.lua from OneForAll 6.19.1 by Smoergi. TrailBlazer changes target ownership, lifecycle, diagnostics and sampling order. Position.lua handles prediction and confidence gating.
 - Rooms.lua uses client texture IDs and placements from the MIT layouts credited above via OneForAll, its raid terrain indices and its DungeonMap.lua rotation logic. Ragefire creature display IDs come from OneForAll’s RagefireChasm.lua. Textures and portraits load from the game client.
+
+## Alpha 14 floor maps
+
+Floors.lua contains modified data from [Forever Dungeon Routes 1.7.3](https://github.com/Checkov23/ForeverDungeonRoutes/tree/9e8f3b382160c4a702b3152ed41575167cf05c3f/ForeverDungeonRoutes/Data), copyright (c) 2026 Checkov23, GPL-3.0-or-later. See GPL-3.0.txt. The source tables are Dungeons, Floors, Pictures, Rooms, MinimapArt (Minimaps.lua), BossPictures and DefaultRoutes. Classic routes were originally traced from aetherflask.com walkthroughs, Forever routes use community guides, and Barrow Deeps and Hyjal Summit routes include public raid log positions. Boss display IDs come from client records and OneForAll. These are reference positions. This distribution includes the modified Lua source directly.
+
+TrailBlazer converts the north-up rectangles to east/south yards relative to 51200/3, inverts floor transformations for route points, separates Stratholme gates, keeps the existing Ragefire walk, and labels selected transitions. Terrain uses file IDs resolved at runtime. Eight classic floors use client map tile grids. The Dalaran Underbelly diagram uses projected room bounds.
+
+Three Hyjal Summit floors adapt the client texture placements and world rectangles in [Dungeon Planner](https://github.com/xdk78/DungeonPlanner/tree/65a2d19db84a53fe73d5a48ef1fb1ff4e07a570d), Data/MinimapArtData.lua and data-src/minimaps.json, copyright (c) 2026 xdk78. See DungeonPlanner-MIT.txt.
+
+Optional paper references are by [Santiago Reyes](https://sreyesmaps.com/), Atlas de Azeroth: Forever. They are read only from an existing MapWise installation. No illustrated maps, walkability masks or Blizzard images are shipped with TrailBlazer. These images retain their respective owners' terms.

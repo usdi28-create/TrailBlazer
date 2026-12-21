@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: TrailBlazer
 ## Notes: Terrain navigation and instance route atlas. /trailblazer
-## Version: 1.0.0-alpha13
+## Version: 1.0.0-alpha14
 ## SavedVariablesPerCharacter: TrailBlazerDB
 Terrain\RouteTerrain0.lua
 Terrain\RouteTerrain1.lua
@@ -10,10 +10,12 @@ Terrain\Planner.lua
 Instances.lua
 DungeonRoutes.lua
 Rooms.lua
+Floors.lua
 DungeonAnchors.lua
 DungeonEdge.lua
 DungeonLocator.lua
 Core.lua
+MapView.lua
 Field.lua
 Reports.lua
 Motion.lua

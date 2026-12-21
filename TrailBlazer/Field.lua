@@ -75,7 +75,7 @@ end
 
 -- Learn height at established checkpoints, never from a predicted dot.
 local function key(i)
- return a.selected.."/"..a.branch.."/"..(a.points[i] and a.points[i].seq or i)
+ return "14/"..a.selected.."/"..a.branch.."/"..(a.points[i] and a.points[i].seq or i)
 end
 function a.level(u,v,z,sigma)
  if not a.data or not a.db then return end
@@ -95,7 +95,7 @@ function a.level(u,v,z,sigma)
  a.height=a.number(z) and z or nil
  if not a.floorID then a.floorLabel=a.height and ("Z %.0f"):format(z) or nil end
  if not (a.height or a.floorID) or not u or not a.points or (sigma and sigma>2) then return end
- if a.joining or not a.following then return end
+ if a.joining or not a.following or (a.detectedFloor and a.detectedFloor~=a.routeFloor()) then return end
  local sample=sigma and a.lastFix and a.lastFix.t or now
  if a.learnTime and sample-a.learnTime<.3 then return end
  a.learnTime=sample
@@ -127,7 +127,7 @@ function a.learn(index)
  if index=="reset" then a.db.field=nil a.resetFix() return "Cleared learned doors, heights and offsets." end
  local p=a.points and a.points[tonumber(index) or a.index]
  local fix=a.lastFix
- if not p or not fix or not a.DungeonLocator.IsRunning() or clock()-fix.t>.6 or fix.sigma>3 then
+ if (a.detectedFloor and a.detectedFloor~=a.routeFloor()) or not p or not fix or not a.DungeonLocator.IsRunning() or clock()-fix.t>.6 or fix.sigma>3 then
   return "Stand at a checkpoint with a fresh estimate under 3 yd."
  end
  local speed=a.read(GetUnitSpeed,"player")
@@ -138,7 +138,7 @@ function a.learn(index)
  local k=key(tonumber(index) or a.index)
  local old=offsets[k]
  local n=math.min(8,(old and old.n or 0)+1)
- offsets[k]={n=n,name=a.selected,u=fix.u,v=fix.v,z=fix.z,
+ offsets[k]={n=n,page=a.routeFloor(),name=a.selected,u=fix.u,v=fix.v,z=fix.z,
   du=du/n+(old and old.du or 0)*(1-1/n),dv=dv/n+(old and old.dv or 0)*(1-1/n)}
  a.resetFix()
  return "Checkpoint correction saved for this character."
@@ -147,7 +147,7 @@ function a.correct(u,v,z)
  if not a.db.field then return u,v end
  local nearest,range=nil,32
  for _,p in pairs(a.db.field.offsets) do
-  if p.name==a.selected and (not p.z or not z or math.abs(p.z-z)<8) then
+  if p.name==a.selected and (p.page==a.routeFloor() or (not p.page and a.data.map==389)) and (not p.z or not z or math.abs(p.z-z)<8) then
    local d=dist(p.u-u,p.v-v)
    if d<range then nearest,range=p,d end
   end
@@ -177,7 +177,7 @@ end
 local function goalFor(boss,branch)
  local target=a.data.bosses[boss]
  local walk=a.walk(a.data,branch)
- if not target or not walk then return end
+ if not target or not walk or target.page~=a.data.routes[branch].page then return end
  local at,best=nil,math.huge
  for i,p in ipairs(walk) do
   local d=dist(C-p.y-target[2],C-p.x-target[3])
@@ -190,6 +190,7 @@ function a.routeTo(arg,automatic)
  local number=tonumber(arg)
  if arg=="reset" then
   a.goal=nil
+  a.manualFloor=nil
   a.points=a.walk(a.data,a.branch)
   a.reversed=false
   a.index=1
@@ -225,6 +226,7 @@ function a.routeTo(arg,automatic)
  end
  a.branch,a.points,a.index,a.reversed=best.branch,best.walk,1,idx==1
  a.goal=number
+ a.manualFloor=nil
  a.startJoin()
  a.following=a.instance()==a.data.map
  if not automatic then a.open() end

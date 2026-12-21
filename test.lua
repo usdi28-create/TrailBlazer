@@ -135,7 +135,7 @@ assert(not a.guide.visible and a.status.text:find("combat"))
 combat=false
 id=2981
 a.tick()
-assert(a.selected=="Hyjal Summit" and not a.points and not a.guide.visible)
+assert(a.selected=="Hyjal Summit" and a.points and #a.data.pages==4 and not a.guide.visible)
 cmd("next")
 assert(a.index==2)
 assert(not a.detect(189))
@@ -828,3 +828,97 @@ do
  assert(pin==120)
 end
 print("Passed automatic location, stable pins, combat, handoff, native fallback, opt-out and ambiguous wings")
+
+-- Check the same terrain and route transformations in both window sizes.
+do
+ local floorCount,tiles,bosses,portraits,paperCount=0,0,0,0,0
+ local instances={}
+ function IsAddOnLoaded(name) return name=="MapWise" end
+ for _,name in ipairs(a.names) do
+  a.select(name)
+  local d=a.data
+  instances[d.map]=true
+  for i,page in ipairs(d.pages) do
+   floorCount=floorCount+1
+   assert(#page.tiles>0 or (page.id==1029592 and #page.boxes==11))
+   if a.paperFile(page) then paperCount=paperCount+1 end
+   if a.paperFile(page,true) then paperCount=paperCount+1 end
+   for _,t in ipairs(page.tiles) do
+    assert(#t==14 and t[1]>0 and t[4]>0 and t[5]>0)
+    for j=6,13 do assert(t[j]>=-8 and t[j]<=8) end
+    tiles=tiles+1
+   end
+   local l,t,r,b=unpack(page.bounds)
+   assert(l<r and t<b)
+   a.setFloor(i)
+   assert(a.pageIndex==i)
+   local function check(x,y)
+    assert(x>=l-2 and x<=r+2 and y>=t-2 and y<=b+2,name.." coordinate mismatch")
+    local u,v=a.xy(x,y)
+    assert(math.abs(u)<=253 and math.abs(v)<=164)
+   end
+   for _,path in ipairs(d.routes) do
+    assert(d.pages[path.page])
+    if path.page==i then for k=2,#path-1,2 do check(path[k],path[k+1]) end end
+   end
+   for _,boss in ipairs(d.bosses) do
+    if boss.page==i then
+     bosses=bosses+1
+     if boss.portrait then portraits=portraits+1 end
+     check(boss[2],boss[3])
+    end
+   end
+   for _,compact in ipairs({true,false}) do
+    a.compact=compact
+    a.showAtlas()
+    local x,y=a.xy((l+r)/2,(t+b)/2)
+    assert(math.abs(x)+math.abs(y)<.001)
+    a.zoomAt(1,80,40)
+    local u,v=a.xy((l+r)/2,(t+b)/2)
+    assert(math.abs(u+20)+math.abs(v+10)<.001)
+    a.pan(999,999)
+    assert(a.panX<68 and a.panY<46)
+    a.zoomAt(-10,0,0)
+    assert(a.zoom==1 and a.panX==0 and a.panY==0)
+   end
+  end
+ end
+ local n=0 for _ in pairs(instances) do n=n+1 end
+ assert(n==31 and #a.names==38 and floorCount==77 and paperCount==18)
+ print("Verified maps, pages, terrain pieces, bosses, portraits, paper references",n,floorCount,tiles,bosses,portraits,paperCount)
+ a.select("Shaper's Terrace")
+ a.artButton.scripts.OnClick()
+ assert(a.paper=="paper" and not a.livePage() and not a.checkpointMarker.visible)
+ a.artButton.scripts.OnClick()
+ assert(a.paper=="talus")
+ a.artButton.scripts.OnClick()
+ assert(not a.paper)
+ IsAddOnLoaded=nil
+ a.refresh()
+ assert(not a.artButton.visible)
+ zone(2974)
+ assert(a.selected=="Blackmaw Hold" and #a.data.pages==6 and #a.points>2)
+ local prior=C_Map.GetBestMapForUnit
+ zone(48)
+ C_Map.GetBestMapForUnit=function() return 222 end
+ now=now+1
+ a.sampleFloor(48)
+ assert(a.pageIndex==2 and a.branch==1)
+ a.setFloor(3)
+ assert(not a.livePage() and a.pageIndex==3)
+ a.setFloor(nil)
+ assert(a.pageIndex==2)
+ a.index=#a.points
+ a.endJoin()
+ now=now+1
+ a.sampleFloor(48)
+ assert(a.branch==2 and a.pageIndex==2 and a.following)
+ C_Map.GetBestMapForUnit=prior
+ zone(2981)
+ GetSubZoneText=function() return "Dreambound Pinnacle" end
+ now=now+1
+ a.tick()
+ assert(a.pageIndex==4 and not a.guide.visible and not a.reported)
+ zone(nil)
+end
+print("Passed floor locks, adjacent transitions, raid rooms and optional reference maps")

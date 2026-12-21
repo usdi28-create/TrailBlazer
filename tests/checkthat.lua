@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 13 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 14 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -59,6 +59,16 @@ step("arrowonly","Close overlay","With the arrow pointing along your route, clic
 visible(false) snap("arrowOnly",1) snap("arrow","off","ne") snap("position",1)
 step("restore","Restore overlay","Right-click the arrow.","The map opens at your chosen size with route progress intact.")
 visible(true) snap("arrowOnly",0) snap("compact",1) snap("following",1)
+
+group("maps","Floor maps • outdoor preview")
+step("blackmaw","Blackmaw Hold","Outdoors, use /tb atlas blackmaw. Click the floor selector to review all six maps. End on floor 6.","Each floor shows terrain with no green or blank tiles. The selected floor stays visible.")
+snap("selected","Blackmaw Hold") snap("viewFloor",6) snap("locked",1) visible(true)
+step("mapzoom","Zoom and pan","Switch to the compact overlay. Zoom in with the wheel and drag the map.","Markers align with terrain while panning. Zoom stays separate from window size.")
+snap("compact",1) snap("zoom",1,"gt") snap("panned",1)
+step("mapauto","Restore automatic floors","Right-click the floor selector. Switch to the full atlas.","Automatic view returns to the first route in Blackmaw Hold.")
+snap("viewFloor",1) snap("locked",0) snap("compact",0)
+step("raidmap","Hyjal Summit","Use /tb atlas hyjal and then /tb floor 4.","Dreambound Pinnacle displays a boss marker and terrain.")
+snap("selected","Hyjal Summit") snap("viewFloor",4) visible(true)
 
 group("precision","Position and camera • Ragefire")
 step("stationary","Stationary camera pan","Inside Ragefire, wait for automatic location. Stand still and pan slowly for 15 seconds.","The marker stays near your landmark. Wait for a fresh reading.")
@@ -221,7 +231,7 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 13 Ragefire core"
+plan.title="TrailBlazer Alpha 14 Ragefire core"
 plan.sections={plan.sections[1]}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)
