@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Previous download · Alpha 14](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha14.zip) · [Routing research](RESEARCH.md)
 
 ## World Map shortcut
 
