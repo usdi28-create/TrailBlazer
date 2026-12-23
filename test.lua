@@ -534,7 +534,7 @@ n,w,z=nil,nil,nil
 kind,pin=2,nil
 local movement
 for _,frame in ipairs(frames) do
- if frame.scripts.OnEvent and frame~=f and frame~=worker then movement=frame end
+ if frame.scripts.OnEvent and frame~=f and frame~=worker and frame~=a.outside then movement=frame end
 end
 assert(movement)
 cmd("locate pin")
@@ -922,3 +922,161 @@ do
  zone(nil)
 end
 print("Passed floor locks, adjacent transitions, raid rooms and optional reference maps")
+
+do
+ local count,total,maps=0,0,{}
+ for key,row in pairs(a.npcData) do
+  count=count+1
+  local seen={}
+  for rec in row[4]:gmatch("[^;]+") do
+   local m,x,y,phase=rec:match("^(%d+),([%d.]+),([%d.]+),(%d+)$")
+   assert(m and tonumber(x)>0 and tonumber(x)<100 and tonumber(y)>0 and tonumber(y)<100)
+   assert(not seen[rec])
+   seen[rec],maps[m]=true,true
+   total=total+1
+  end
+  assert(next(seen))
+ end
+ local nm=0
+ for _ in pairs(maps) do nm=nm+1 end
+ assert(count==9284 and total==105594 and nm==55)
+ local prev=C_Map.GetBestMapForUnit
+ C_Map.GetBestMapForUnit=function() return 1456 end
+ cmd("npc Tal")
+ local t=a.db.queue[1]
+ assert(t and t.name=="Tal" and t.map==1456 and t.x==.47 and math.abs(t.y-.4983)<1e-8)
+ cmd("find wind rider master #2")
+ cmd("npc banker")
+ cmd("npc 99999999")
+ assert(a.db.queue[1]==t)
+ cmd("npc 2995")
+ assert(a.db.queue[1].name=="Tal" and a.db.queue[1]~=t)
+ local result
+ a.npcData[999999]={ "Test", "",false,"1456,95,95,0;1456,25,25,0;1413,24,23,0" }
+ px,py=.24,.23
+ a.npcCommand("npc","999999",noop,function(m,x,y) result=m==1456 and x==25 and y==25 end)
+ assert(result)
+ a.npcData[999999]=nil
+ C_Map.GetBestMapForUnit=prev
+ print("Passed NPC catalog, search, routing, map preference and queue protection",count,total,nm)
+end
+
+-- Exercise the zone viewport, with actual snapshot data and synthetic art.
+do
+ local panel=a.outside
+ local board=panel.board
+ local zoneID,complete=1456,false
+ C_Map.GetBestMapForUnit=function() return zoneID end
+ C_Map.GetMapArtLayers=function() return {{layerWidth=1002,layerHeight=668,tileWidth=256,tileHeight=256}} end
+ C_Map.GetMapArtLayerTextures=function() return {1,2,3,4,5,6,7,8,9,10,11,12} end
+ C_MapExplorationInfo={GetExploredMapTextures=function()
+  return {{textureWidth=128,textureHeight=64,offsetX=10,offsetY=20,fileDataIDs={77}}}
+ end}
+ function board:GetLeft() return 0 end
+ function board:GetTop() return 200 end
+ function board:GetEffectiveScale() return 1 end
+ local mx,my=100,100
+ function GetCursorPosition() return mx,my end
+ cmd("stop")
+ cmd("find Tal")
+ assert(panel.visible and panel.tileCount==13 and not a.win.visible)
+ local p=panel.pins[1]
+ assert(p.data.id==2995 and p.data.kind=="Search")
+ local function capture(_,_,_,_,x,y) p.x,p.y=x,y end
+ p.SetPoint=capture
+ board.scripts.OnSizeChanged()
+ assert(math.abs(p.x-94)<.01 and math.abs(p.y+99.77)<.1)
+ board.scripts.OnMouseWheel(board,1)
+ assert(panel.zoom==1.25 and math.abs(p.x-92.5)<.01)
+ board.scripts.OnDragStart()
+ mx=110
+ panel.scripts.OnUpdate(panel,.02)
+ board.scripts.OnDragStop()
+ assert(math.abs(p.x-102.5)<.01)
+ panel.expand.scripts.OnClick(panel.expand)
+ assert(panel.full and not panel.grip.visible and panel.expand.caption.text=="Exit fullscreen")
+ panel.expand.scripts.OnClick(panel.expand)
+ assert(not panel.full and panel.grip.visible and panel.zoom==1.25)
+ p.scripts.OnClick(p)
+ assert(a.db.queue[1].name=="Tal" and a.db.queue[1].map==1456)
+ panel.scripts.OnUpdate(panel,.2)
+ assert(panel.pins[1].data.kind=="Destination")
+ cmd("stop")
+ a.searchNPC=nil
+ zoneID=1429
+ C_QuestLog.GetNumQuestLogEntries=function() return 1 end
+ C_QuestLog.GetInfo=function() return {questID=7} end
+ C_QuestLog.IsComplete=function() return complete end
+ panel.scripts.OnUpdate(panel,.2)
+ assert(panel.count>0 and panel.pins[1].data.id==6 and panel.pins[1].data.kind=="Objective")
+ complete=true
+ panel.scripts.OnEvent(panel,"QUEST_LOG_UPDATE")
+ panel.scripts.OnUpdate(panel,.2)
+ assert(panel.count==1 and panel.pins[1].data.id==197 and panel.pins[1].data.kind=="Turn-in")
+ cmd("")
+ assert(not panel.visible)
+ C_Map.GetMapArtLayerTextures=function() return {1} end
+ cmd("map")
+ assert(not panel.visible and a.win.visible)
+ print("Passed outdoor art, marker placement, pan, zoom, fullscreen, exact pin, quest handoff and fallback")
+end
+
+do
+ local keys,active,native={"M","SHIFT-M"},{},0
+ function GetBindingKey(action)
+  assert(action=="TOGGLEWORLDMAP")
+  return unpack(keys)
+ end
+ function GetBindingAction(key,check)
+  assert(check)
+  return key=="ALT-B" and "CLICK OtherButton:LeftButton" or "TOGGLEWORLDMAP"
+ end
+ function SetOverrideBindingClick(owner,priority,key,name,click)
+  assert(not combat and not priority and owner==a.mapButton)
+  assert(name=="TrailBlazerForeverMapShortcut" and click=="LeftButton")
+  active[key]=owner.scripts.OnClick
+ end
+ function ClearOverrideBindings(owner)
+  assert(not combat and owner==a.mapButton)
+  active={}
+  f.scripts.OnEvent(f,"UPDATE_BINDINGS")
+ end
+ function ToggleWorldMap() native=native+1 end
+ f.scripts.OnEvent(f,"UPDATE_BINDINGS")
+ assert(active.M and active["SHIFT-M"])
+ a.win:Hide()
+ active.M()
+ assert(native==1)
+ C_Map.GetMapArtLayerTextures=function() return {1,2,3,4,5,6,7,8,9,10,11,12} end
+ active.M()
+ assert(a.outside.visible)
+ active["SHIFT-M"]()
+ assert(not a.outside.visible)
+ keys={"B","ALT-B"}
+ f.scripts.OnEvent(f,"UPDATE_BINDINGS")
+ assert(active.B and not active.M and not active["ALT-B"])
+ zone(389)
+ assert(a.win.visible and a.following)
+ active.B()
+ assert(not a.win.visible and a.arrowOnly and a.following)
+ active.B()
+ assert(a.win.visible and a.following and not a.arrowOnly)
+ active.B()
+ combat=true
+ active.B()
+ assert(native==2)
+ keys={"CTRL-M"}
+ f.scripts.OnEvent(f,"UPDATE_BINDINGS")
+ assert(active.B and not active["CTRL-M"])
+ combat=false
+ f.scripts.OnEvent(f,"PLAYER_REGEN_ENABLED")
+ assert(active["CTRL-M"] and not active.B)
+ cmd("mapkey off")
+ assert(not next(active))
+ cmd("mapkey on")
+ assert(active["CTRL-M"])
+ keys={}
+ f.scripts.OnEvent(f,"UPDATE_BINDINGS")
+ assert(not next(active))
+ print("Passed map shortcut, fallback, two keys, remapping, conflicts, combat, opt-out and dungeon navigation")
+end

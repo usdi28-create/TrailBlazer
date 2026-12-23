@@ -18,3 +18,13 @@ TrailBlazer converts the north-up rectangles to east/south yards relative to 512
 Three Hyjal Summit floors adapt the client texture placements and world rectangles in [Dungeon Planner](https://github.com/xdk78/DungeonPlanner/tree/65a2d19db84a53fe73d5a48ef1fb1ff4e07a570d), Data/MinimapArtData.lua and data-src/minimaps.json, copyright (c) 2026 xdk78. See DungeonPlanner-MIT.txt.
 
 Optional paper references are by [Santiago Reyes](https://sreyesmaps.com/), Atlas de Azeroth: Forever. They are read only from an existing MapWise installation. No illustrated maps, walkability masks or Blizzard images are shipped with TrailBlazer. These images retain their respective owners' terms.
+
+## Alpha 15 NPC index • 2026-12-23
+
+NpcData.lua is a locally generated adaptation of [QuestieDB](https://github.com/Questie/QuestieDB) Forever 1.1.16, build 5a68449a377a079b5266ded5ce8bcc132586de17, by Logonz, Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and other Questie and QuestieDB contributors. See QuestieDB-LICENSE.md for the upstream licensing caveats and GPL-3.0.txt. No association or endorsement is implied.
+
+Run python build_npcs.py /path/to/QuestieDB from the project with Python 3 and cbor2 installed. Input is the Forever TOC metadata and support/Forever/Zones/areaIdToUiMapId.lua. Static base data only. The converter maps areas to UI maps, drops invalid placeholder pairs and removes duplicate coordinates per NPC/map/phase. Rows store English name, subtitle, presence of waypoint data and semicolon-separated map,x%,y%,phase tuples. Phase zero means unspecified. No live character corrections, terrain height or patrol timing are inferred.
+
+## Alpha 16 quest markers
+
+QuestNPC.lua uses the same QuestieDB Forever snapshot and notices above. build_npcs.py selects the creature group of objective field 10 and NPC group of finisher field 3, retaining IDs available in NpcData.lua. Map artwork is loaded from the running client.

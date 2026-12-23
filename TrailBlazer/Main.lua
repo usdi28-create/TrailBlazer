@@ -178,13 +178,23 @@ local function waypoint(map,x,y,name,add,rfc)
  a.win:Hide()
  say(("Queued %s • %d stop(s)"):format(name,#a.db.queue))
 end
+a.pinWaypoint=waypoint
 function a.command(msg)
  if not a.db then return end
  local cmd,arg=msg:lower():match("^%s*(%S*)%s*(.-)%s*$")
  if cmd=="locate" and arg=="off" then say(a.locate("off")) a.tick() return end
+ if cmd=="mapkey" then
+  if arg=="on" or arg=="off" then
+   a.db.mapKey=arg=="on"
+   a.syncMapKey()
+   say("Map shortcut "..arg..(InCombatLockdown() and " after combat" or ""))
+  else say(a.alias.." mapkey on / off • currently "..(a.db.mapKey==false and "off" or "on")) end
+  return
+ end
  if cmd=="probe" then a.probe() return end
  if cmd=="stop" then stop() say("Navigation stopped.") return end
  if InCombatLockdown() then say("Wait until combat ends.") return end
+ if cmd=="npc" or cmd=="find" then return a.npcCommand(cmd,arg,say,waypoint) end
  if cmd=="auto" then
   if arg=="off" then
    a.db.autoLocate=false
@@ -219,6 +229,7 @@ function a.command(msg)
   end
   say(a.locate(arg))
  elseif cmd=="map" or cmd=="" then
+  if a.worldMap(cmd=="") then return end
   local id=a.instance()
   local name=a.detect(id)
   if not name and id and a.data.map==id and a.following then name=a.selected end
@@ -230,6 +241,7 @@ function a.command(msg)
   end
   return
  elseif cmd=="arrow" then
+  a.outside:Hide()
   if not a.following and (a.instance() or not a.db.queue[1]) then say("Start a route first.") return end
   a.closeOverlay()
   return
@@ -324,10 +336,11 @@ function a.command(msg)
    a.select(found)
   end
   a.open() return
- else say(a.alias.." • route N / done N / floor N / auto / arrow / locate / rejoin / atlas / go X Y / stop / probe") return end
+ else say(a.alias.." • route N / done N / floor N / auto / arrow / locate / rejoin / atlas / find NAME / npc ID / go X Y / stop / probe") return end
  a.tick()
 end
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("UPDATE_BINDINGS")
 f:RegisterEvent("PLAYER_DEAD")
 f:RegisterEvent("PLAYER_ALIVE")
 pcall(f.RegisterEvent,f,"PLAYER_UNGHOST")
@@ -340,6 +353,8 @@ f:RegisterEvent("ZONE_CHANGED_INDOORS")
 f:RegisterEvent("PLAYER_REGEN_DISABLED")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:SetScript("OnEvent",function(_,event,...)
+ a.mapKeyEvent(event)
+ if event=="UPDATE_BINDINGS" then return end
  if event=="PLAYER_DEAD" or event=="PLAYER_ALIVE" or event=="PLAYER_UNGHOST" then
   a.testEvent(event=="PLAYER_DEAD" and "died" or "returned")
   return
@@ -353,6 +368,7 @@ f:SetScript("OnEvent",function(_,event,...)
   a.db=TrailBlazerDB
   a.db.queue=a.db.queue or {}
   a.setupLauncher()
+  a.syncMapKey()
   a.testEvent("login")
   a.select("Ragefire Chasm")
   say(a.alias.." opens the current map • right-click the minimap button for the atlas")

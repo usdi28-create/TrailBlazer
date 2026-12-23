@@ -1,6 +1,26 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 14](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha14.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Routing research](RESEARCH.md)
+
+## World Map shortcut
+
+Press your World Map shortcut (normally `M`) to open TrailBlazer and press it again to close the map while keeping guidance active. Both assigned keys follow rebindings. Use `/tb mapkey off` to restore the default behavior or `/tb mapkey on` to re-enable this per character. Binding changes wait until combat ends. Opening in combat or without outdoor artwork uses the normal world map. Existing addon overrides take precedence.
+
+## Outdoor zone map
+
+Left-click the launcher or use `/tb map` outdoors. The zone map uses client artwork and explored overlays. It follows zone changes and falls back to the atlas if tiles are unavailable. Right-click the launcher for the instance atlas.
+
+- Scroll over terrain to zoom from 1× to 8× around the cursor. Drag terrain to pan, drag the title bar to move, or drag the lower right grip to resize. Reset fits the zone. Fullscreen and Exit fullscreen share one button. X closes the map without stopping guidance.
+- The spyglass marks the current search page. Clear removes search pins. The target marks direct quest creatures and the envelope marks turn-ins. Quests toggles both groups. A map icon indicates the current destination. Hover for details and click an NPC to replace the route with that spawn.
+- Only current-zone coordinates appear. Dense pins share a cell, with up to 80 visible at once. Zoom to separate them. The game quest log is matched against 5,558 offline quest records. Item drops, objects, individual completed objectives within unfinished quests and live Questie filters are not modeled.
+- Smoke test outdoors with `/tb find 2995` in Thunder Bluff. Hover Tal at 47.00, 49.83. Zoom, pan, resize and toggle fullscreen twice. Click Tal, close the map and verify the arrow continues. Check a creature quest and its turn-in. Enter a dungeon and verify the instance overlay replaces the zone map.
+
+## NPC search and outdoor guidance
+
+- `/tb find banker` searches names and titles, with local matches first. Use `/tb find banker #2` for page two. Each match shows one example spawn.
+- `/tb npc Tal` or `/tb npc 2995` replaces the active route with a recorded spawn. Use an exact unique name or numeric ID. Ambiguous names show choices. Use `/trailblazer` if another addon owns `/tb`.
+- Selection favors the closest horizontal spawn on your current map, then comparable world coordinates on the same continent. The chosen point can differ from the example. This does not check actual presence, accessibility, faction, phase or vertical level. Moving NPCs may have left the area. Instance navigation stays separate.
+- The local QuestieDB Forever 1.1.16 snapshot contains 105,594 spawn positions for 9,284 NPC IDs on 55 maps. Database coverage is partial. See TrailBlazer/Credits/SOURCES.md for provenance and rebuilding.
 
 Extract the release ZIP directly into `_forever_/Interface/AddOns/` with the game closed. The result should be `AddOns/TrailBlazer/TrailBlazer.toc`. Enable TrailBlazer on the character screen. No other addon is required. This alpha targets interface 16001. This build has been tested offline. In-game accuracy is unverified.
 
@@ -85,7 +105,7 @@ A maximum error of 0.5 yards is not guaranteed. Poor geometry, rapid turns, low 
 
 Entering a recognized dungeon or raid opens its compact map and starts following the first recorded walk, if available. When multiple wings share an instance ID, TrailBlazer checks zone names and available coordinates. If these do not identify a unique wing, select it in the atlas. Leaving with the map open returns to the atlas.
 
-Left-click the minimap button for the current instance map or the outdoor atlas. Right-click for the full atlas anywhere. Drag the button around the minimap to reposition it. Each character remembers its own angle.
+Left-click the minimap button for the current instance map or the current outdoor zone. Right-click for the full atlas anywhere. Drag the button around the minimap to reposition it. Each character remembers its own angle.
 
 ## First field test · Ragefire Chasm
 

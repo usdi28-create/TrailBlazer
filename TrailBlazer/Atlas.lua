@@ -558,6 +558,7 @@ function a.compactStatus(s)
  toggle.caption:SetText(a.DungeonLocator.IsRunning() and "Release" or a.DungeonLocator.Paused() and "Paused" or "Locate")
 end
 function a.showAtlas()
+ if a.outside then a.outside:Hide() end
  a.arrowLayout(false)
  local compact=a.compact
  a.resizeGrip:SetShown(compact and true or false)
