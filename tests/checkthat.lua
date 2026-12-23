@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 18 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 19 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -186,6 +186,15 @@ event("launcherClick") out("eui",1) out("open",1) capture("markers")
 step("newzone","Cross a zone boundary","Walk to a neighboring outdoor zone with the map open. Do this away from hazards.","Terrain, position and pin set update to the new zone. Check the zone name.")
 event("zoneChange") out("open",1) out("tiles",0,"gt") capture("viewport","load")
 
+group("terrain","Terrain • Mulgore and Thunder Bluff")
+step("terrainview","Native terrain","In Mulgore open the map, click Reset and select terrain if parchment is displayed. Turn services on.","Roads and buildings are visible. Zoom into Thunder Bluff and check that bridges match your minimap.")
+out("terrain",1) out("services",1,"ge") capture("viewport")
+step("citypin","City inside the zone","In Mulgore reset zoom and search for 2995. Click Tal in the Search tab if the panel is open.","Tal appears inside Thunder Bluff on the Mulgore map. Check the tower against the terrain.")
+out("terrain",1) out("search",1,"ge")
+step("papercheck","Compare parchment","Switch from Terrain to Paper while looking at Tal.","The paper map replaces terrain. The pin stays at the same screen position.")
+out("terrain",0) out("search",1,"ge")
+step("restoreterrain","Restore terrain","Switch back to Terrain and press My position.","Terrain returns and the player is in view. Check alignment against the minimap.")
+out("terrain",1) capture("viewport")
 local errs=ns.Plan.Validate(plan)
 assert(#errs==0,table.concat(errs,'\n'))
 local data=assert(ns.Codec.Encode(plan))
@@ -294,13 +303,13 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 18 Ragefire core"
+plan.title="TrailBlazer Alpha 19 Ragefire core"
 plan.sections={core}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)
 save("Ragefire",short)
 
-plan.title="TrailBlazer Alpha 18 Quick • outdoor map"
+plan.title="TrailBlazer Alpha 19 Quick • outdoor map"
 plan.sections={quick}
 local quickData=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0)

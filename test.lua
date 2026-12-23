@@ -1025,7 +1025,7 @@ do
  complete=true
  panel.scripts.OnEvent(panel,"QUEST_LOG_UPDATE")
  panel.scripts.OnUpdate(panel,.2)
- assert(panel.count==1 and panel.pins[1].data.id==197 and panel.pins[1].data.kind=="Turn-in")
+ assert(panel.count>1 and panel.pins[1].data.id==197 and panel.pins[1].data.kind=="Turn-in")
  a.checkThat()
  assert(view.returns==1 and view.targets==0)
  cmd("")
@@ -1033,6 +1033,7 @@ do
  assert(view.open==0 and view.pins==0 and not a.checkError)
  CheckThat=nil
  assert(not panel.visible)
+ a.db.paperZone=true
  C_Map.GetMapArtLayerTextures=function() return {1} end
  cmd("map")
  assert(not panel.visible and a.win.visible)
@@ -1097,4 +1098,45 @@ do
  f.scripts.OnEvent(f,"UPDATE_BINDINGS")
  assert(not next(active))
  print("Passed map shortcut, fallback, two keys, remapping, conflicts, combat, opt-out and dungeon navigation")
+end
+
+do
+ local panel=a.outside
+ zone(nil)
+ a.db.paperZone=nil
+ a.db.hideServices=nil
+ a.searchNPC=nil
+ C_Map.GetBestMapForUnit=function() return 1412 end
+ C_QuestLog.GetInfo=function() return {questID=747,title="The Hunt Begins"} end
+ C_QuestLog.IsComplete=function() return false end
+ C_Map.GetMapArtLayerTextures=function() return {1,2,3,4,5,6,7,8,9,10,11,12} end
+ function panel:GetWidth() return 1080 end
+ function panel.board:GetWidth() return 790 end
+ function panel.board:GetHeight() return 500 end
+ function panel.sidebar:GetHeight() return 500 end
+ QuestieLoader={ImportModule=function() return {__availableQuestsByNpc={[3059]={[1]=true}}} end}
+ cmd("map")
+ assert(panel.surfaceCount>0 and panel.sidebar.visible and panel.quests[1].first.id==2955)
+ local kinds={}
+ for i=1,panel.count do kinds[panel.pins[i].data.kind]=true end
+ assert(kinds.Loot and kinds.Available and (kinds.Vendor or kinds.Trainer))
+ panel.view.scripts.OnClick()
+ assert(panel.surfaceCount==0 and a.db.paperZone)
+ panel.view.scripts.OnClick()
+ assert(panel.surfaceCount>0 and not a.db.paperZone)
+ cmd("find 2995")
+ local pin=panel.pins[1].data
+ assert(pin.id==2995 and pin.kind=="Search")
+ local z=a.zoneRects[1412]
+ for _,p in ipairs({{.3164,.6597,186.4,-1309.1},{.3065,.3937,196.8,-1123.9}}) do
+  local x,y=a.projectCity(1412,1456,p[1],p[2])
+  assert(math.abs(z[2]+x*(z[3]-z[2])-p[3])<.15 and math.abs(z[4]+y*(z[5]-z[4])-p[4])<.15)
+ end
+ local zones=0
+ for m in pairs(a.zoneRects) do
+  local total=a.surface(panel.board,m,0,0,750,500)
+  assert(total>0,m)
+  zones=zones+1
+ end
+ print("Verified terrain coverage, service and Questie pins, item drops, city projection and paper toggle",zones)
 end

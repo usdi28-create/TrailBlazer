@@ -28,3 +28,9 @@ Run python build_npcs.py /path/to/QuestieDB from the project with Python 3 and c
 ## Alpha 16 quest markers
 
 QuestNPC.lua uses the same QuestieDB Forever snapshot and notices above. build_npcs.py selects the creature group of objective field 10 and NPC group of finisher field 3, retaining IDs available in NpcData.lua. Map artwork is loaded from the running client.
+
+## Alpha 19 outdoor maps
+
+SurfaceIndex.lua contains transformed TerrainWorldMap metadata by Dramacydal, MIT, commit 4961a817def519f2a7f7ebaa6b4982d2a5c776fe (https://github.com/Dramacydal/TerrainWorldMap). See LICENSE-TerrainWorldMap.txt. Run build_tiles.py with the path to the MapWise installation containing this metadata in NativeIndex.lua. Only the zone rectangles, map relationships and tile identifiers are used. Surface.lua renders client textures. No game artwork is distributed.
+
+Services.lua derives service categories from QuestieDB Forever NPC flag field 15. QuestNPC.lua also links objective item IDs to possible NPC drops using item field 2. Same source, license notes and build command as Alpha 15.

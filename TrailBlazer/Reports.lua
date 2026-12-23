@@ -46,9 +46,9 @@ local function outdoor()
  local shown=f:IsShown()
  local db=a.db
  local loaded=(C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
- local d={open=shown and 1 or 0,full=shown and f.full and 1 or 0,
+ local d={terrain=shown and (f.surfaceCount or 0)>0 and 1 or 0,services=0,open=shown and 1 or 0,full=shown and f.full and 1 or 0,
   zoomPct=shown and math.floor(100*(f.zoom or 1)+.5) or 0,
-  tiles=shown and f.tileCount or 0,pins=shown and f.count or 0,
+  tiles=shown and ((f.surfaceCount or 0)>0 and f.surfaceCount or f.tileCount) or 0,pins=shown and f.count or 0,
   search=0,targets=0,returns=0,goal=0,queued=#db.queue,
   quests=db.hideQuestNPC and 0 or 1,key=db.mapKey==false and 0 or 1,
   questie=a.read(loaded,"Questie") and 1 or 0,eui=a.read(loaded,"EllesmereUI") and 1 or 0,
@@ -56,9 +56,10 @@ local function outdoor()
  for i=1,d.pins do
   local kind=f.pins[i].data.kind
   if kind=="Search" then d.search=d.search+1
-  elseif kind=="Objective" then d.targets=d.targets+1
+  elseif kind=="Objective" or kind=="Loot" then d.targets=d.targets+1
   elseif kind=="Turn-in" then d.returns=d.returns+1
-  elseif kind=="Destination" then d.goal=1 end
+  elseif kind=="Destination" then d.goal=1
+  elseif kind~="Available" then d.services=d.services+1 end
  end
  return d
 end
@@ -112,8 +113,8 @@ local function publish()
  if a.outside and ct.Snapshot and ct.Snapshot("TrailBlazer","outdoor",out or {})==false then a.checkError=true end
  if not lastReport or t-lastReport>=5 then
   if out then
-   send(ct,"viewport",("a18 %dx%d zoom=%d full=%d tiles=%d pins=%d key=%d"):format(
-    out.width,out.height,out.zoomPct,out.full,out.tiles,out.pins,out.key))
+   send(ct,"viewport",("a19 %dx%d zoom=%d full=%d tiles=%d pins=%d key=%d terrain=%d"):format(
+    out.width,out.height,out.zoomPct,out.full,out.tiles,out.pins,out.key,out.terrain))
    send(ct,"markers",("search=%d targets=%d turns=%d goal=%d Questie=%d EUI=%d"):format(
     out.search,out.targets,out.returns,out.goal,out.questie,out.eui))
   end

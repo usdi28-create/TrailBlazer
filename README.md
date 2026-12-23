@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 18](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha18.zip) · [Previous download · Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 19](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha19.zip) · [Previous download · Alpha 18](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha18.zip) · [Routing research](RESEARCH.md)
 
 ## World Map shortcut
 
@@ -8,11 +8,13 @@ Press your World Map shortcut (normally `M`) to open TrailBlazer and press it ag
 
 ## Outdoor zone map
 
-Left-click the launcher or use `/tb map` outdoors. The zone map uses client artwork and explored overlays. It follows zone changes and falls back to the atlas if tiles are unavailable. Right-click the launcher for the instance atlas.
+Left-click the launcher or use `/tb map` outdoors. Terrain is the default on 50 outdoor maps using client minimap textures. Click Terrain for parchment and Paper to switch back. Missing terrain coverage falls back to parchment when available. MapWise is optional. It follows zone changes and falls back to the atlas if tiles are unavailable. Right-click the launcher for the instance atlas.
 
-- Scroll over terrain to zoom from 1× to 8× around the cursor. Drag terrain to pan, drag the title bar to move, or drag the lower right grip to resize. Reset fits the zone. Fullscreen and Exit fullscreen share one button. X closes the map without stopping guidance.
-- The spyglass marks the current search page. Clear removes search pins. The target marks direct quest creatures and the envelope marks turn-ins. Quests toggles both groups. A map icon indicates the current destination. Hover for details and click an NPC to replace the route with that spawn.
-- Only current-zone coordinates appear. Dense pins share a cell, with up to 80 visible at once. Zoom to separate them. The game quest log is matched against 5,558 offline quest records. Item drops, objects, individual completed objectives within unfinished quests and live Questie filters are not modeled.
+- Scroll over terrain to zoom from 1× to 16× around the cursor. Drag terrain to pan, drag the title bar to move, or drag the lower right grip to resize. Reset fits the zone. Fullscreen and Exit fullscreen share one button. X closes the map without stopping guidance.
+- Search by NPC or service and press Enter. The right panel has Quests, Local, Search and Route tabs. Scroll through entries and click a linked row to center on a location. Panel hides the list. Below 820 UI units it collapses automatically. My position centers the map. Follow keeps it centered until you pan.
+- Services toggles vendors, repairs, trainers, banks, auctioneers, inns, stables and flights. The six main capital cities also appear on their parent maps through projected markers. Spawn records do not guarantee faction access or current availability.
+- Quests toggles direct targets, possible item drops, NPC turn-ins and available quest givers. Available quest icons require Questie's optional availability cache and may vary with its version. The standalone quest index links 5,655 quests. Object objectives and individual completed objectives in unfinished quests are not resolved.
+- Hover pins to inspect them and click to replace your current route. Clear drops the search results. Dense pins share a cell, with up to 140 visible at once. Zoom in to separate them. Use the Terrain section in CheckThat to verify the render in Mulgore.
 - Smoke test outdoors with `/tb find 2995` in Thunder Bluff. Hover Tal at 47.00, 49.83. Zoom, pan, resize and toggle fullscreen twice. Click Tal, close the map and verify the arrow continues. Check a creature quest and its turn-in. Enter a dungeon and verify the instance overlay replaces the zone map.
 
 ## NPC search and outdoor guidance
@@ -50,12 +52,12 @@ The compact overlay and atlas share the same floor, terrain, zoom and markers. U
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-## Alpha 18 • Optional CheckThat suite
+## Alpha 19 • Optional CheckThat suite
 
-Install Alpha 18 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
+Install Alpha 19 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
 - [Quick outdoor map • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Quick-CheckThat.txt)
-- [Extended suite • 71 steps in 17 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
+- [Extended suite • 75 steps in 18 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
 - [Ragefire core only • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Ragefire-CheckThat.txt)
 
 1. Finish or export any open run. Copy the complete string from your chosen link into `/ct import`.
