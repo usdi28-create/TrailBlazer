@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 21](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha21.zip) · [Previous download · Alpha 20](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha20.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 22](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha22.zip) · [Previous download · Alpha 21](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha21.zip) · [Routing research](RESEARCH.md)
 
 ## World Map shortcut
 
@@ -10,6 +10,7 @@ Press your World Map shortcut (normally `M`) to open TrailBlazer and press it ag
 
 Left-click the launcher or use `/tb map` outside. Right-click the launcher for the dungeon atlas.
 
+- **Theme** in the top bar switches the outdoor map immediately. Modern Tribal is the default with copper trim and turquoise accents. Modern Minimalist keeps the slate interface. Modern Fantasy adds a gold crest and violet panels. The choice is saved per character.
 - **World** fits both main continents and Zephras Isle in a single terrain view. Drag beyond zone boundaries, or zoom around the cursor. **Reset** fits the current zone. **My position** centers your character. **Follow** tracks movement until you pan. Paper mode stays within the current zone.
 - Terrain uses game textures for 50 maps. At world scale allow several seconds for tiles to fill. Ocean spacing between landmasses is illustrative. Distances and routing still use game coordinates. No new cross-continent transport routes or elevation readings are inferred.
 - The **funnel icon** beside World opens Filters and saves 14 marker categories per character. Right-click a pin to hide that spawn. Restore hidden clears individual exclusions. Show all resets both categories and spawns. A marker can have several roles. Search pins take priority. At 150% zoom or below, each NPC shows up to two spaced pins. Zoom in for more spawns. The map displays up to 140 pins.
@@ -52,9 +53,9 @@ The compact overlay and atlas share the same floor, terrain, zoom and markers. U
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-## Alpha 21 • Optional CheckThat suite
+## Alpha 22 • Optional CheckThat suite
 
-Install Alpha 21 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
+Install Alpha 22 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
 - [Quick outdoor map • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Quick-CheckThat.txt)
 - [Extended suite • 80 steps in 19 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)

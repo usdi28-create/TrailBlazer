@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="128" viewBox="0 0 512 128">
+ <defs>
+  <g id="steps" fill="none" stroke="#db925d" stroke-width="3">
+   <path d="M8 16H108l8-8h22l8 8-8 8h-22l-8-8M152 16h16V9h14V3h14l13 13-13 13h-14v-6h-14v-7"/>
+   <path d="m213 5 11 11-11 11m11-22 11 11-11 11" stroke="#6ae4cc"/>
+   <path fill="#db925d" d="m183 16 7-6 6 6-6 6z"/>
+  </g>
+  <g id="scroll" fill="none" stroke="#d9ac66" stroke-width="2.5">
+   <path d="M8 16H167Q181 16 186 8C194-3 218 10 203 16C193 21 195 7 202 11M142 16Q158 30 178 21T218 20L237 16"/>
+   <path fill="#ffe2a0" d="M210 16q10-12 24-10-9 8-24 10M103 16l8-4 8 4-8 4z"/>
+  </g>
+ </defs>
+ <use xlink:href="#steps"/><use xlink:href="#steps" transform="translate(512 0) scale(-1 1)"/>
+ <path stroke="#dd995f" fill="none" stroke-width="3" d="m242 16 14-13 14 13-14 13z"/><path fill="#59e4c8" d="m249 16 7-7 7 7-7 7z"/>
+ <g transform="translate(0 32)">
+ <use xlink:href="#scroll"/><use xlink:href="#scroll" transform="translate(512 0) scale(-1 1)"/>
+ <path fill="#ffda85" d="M236 16Q254 14 256 1Q258 14 276 16Q258 18 256 31Q254 18 236 16"/>
+ </g>
+ <g transform="translate(0 64)">
+ <path fill="#e9a06c" d="m2 32 30-30 30 30-30 30zm9 0 21 21 21-21-21-21z" fill-rule="evenodd"/>
+ <path fill="#68edd4" d="M13 38 27 15l6 11 5-7 14 20H42l-5-9-5 8-5-10-5 10zM26 42h12l-6 7z"/>
+ </g>
+ <g transform="translate(64 64)">
+ <path stroke="#d49a4c" stroke-width="4" fill="none" d="M7 12 32 5l25 7-4 25Q51 49 32 60 13 49 11 37z"/>
+ <path fill="#ffe3a4" d="m32 9 5 18 14 5-14 4-5 18-5-18-14-4 14-5z"/>
+ </g>
+</svg>

@@ -19,7 +19,7 @@ with TemporaryDirectory(dir=root) as temp:
                 archive.write(f, f.relative_to(root).as_posix())
     with ZipFile(path) as archive:
         assert archive.testzip() is None
-        for asset in ("Interface.tga", "Carlito-Regular.ttf", "Carlito-Bold.ttf"):
+        for asset in ("Interface.tga", "Ornaments.tga", "Carlito-Regular.ttf", "Carlito-Bold.ttf"):
             assert archive.getinfo("TrailBlazer/Media/" + asset).file_size > 0
         archive.extractall(dest)
     assert list(dest.iterdir()) == [dest / "TrailBlazer"]

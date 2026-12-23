@@ -1155,6 +1155,27 @@ end
 do
  local panel=a.outside
  local function click(b,key) b.scripts.OnClick(b,key or "LeftButton") end
+ assert(panel.theme=="tribal" and panel.themeChoices.tribal.active)
+ local queue,filters=a.db.queue,a.db.filters
+ local zoom,x,y,tab,pins=panel.zoom,panel.cx,panel.cy,panel.tab,panel.count
+ for _,id in ipairs({"minimalist","tribal","fantasy"}) do
+  click(panel.themeButton)
+  assert(panel.themeButton.active)
+  click(panel.themeChoices[id])
+  assert(panel.theme==id and a.db.mapTheme==id and not panel.themeButton.active)
+  for key,b in pairs(panel.themeChoices) do assert(b.check.visible==(key==id)) end
+  assert(zoom==panel.zoom and x==panel.cx and y==panel.cy and tab==panel.tab and pins==panel.count)
+  assert(a.db.queue==queue and a.db.filters==filters)
+ end
+ panel:Hide()
+ cmd("map")
+ assert(panel.theme=="fantasy")
+ a.db.mapTheme="unknown"
+ a.worldMap(false)
+ assert(panel.theme=="tribal")
+ click(panel.themeButton)
+ click(panel.themeChoices.tribal)
+ print("Passed outdoor themes, saved preference, fallback and viewport preservation")
  click(panel.world)
  assert(panel.zoom<.2 and panel.surfaceCount>1600)
  for j=1,50 do a.fillSurface() end

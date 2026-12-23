@@ -37,4 +37,4 @@ Services.lua derives service categories from QuestieDB Forever NPC flag field 15
 
 ### Outdoor map interface
 
-The original TrailBlazer controls and marker icons are in icons.svg. Rebuild Media/Interface.tga with sh build_icons.sh using librsvg and ImageMagick. Carlito Regular and Bold are distributed under the SIL Open Font License 1.1. See Carlito-OFL.txt and https://github.com/googlefonts/carlito.
+The original TrailBlazer controls and marker icons are in icons.svg and ornaments.svg. Rebuild both TGA files with sh build_icons.sh using librsvg and ImageMagick. Carlito Regular and Bold are distributed under the SIL Open Font License 1.1. See Carlito-OFL.txt and https://github.com/googlefonts/carlito.

@@ -1,7 +1,24 @@
 -- Standalone viewport. All map art and POIs share one normalized transform.
 local _,a=...
-local c={ink={.045,.068,.105},cedar={.105,.15,.205},sand={.88,.925,.98},teal={.12,.30,.34},
- turquoise={.35,.94,.83},selected={.065,.265,.28},muted={.69,.76,.84},line={.17,.225,.295}}
+-- Outdoor map only. Keep the player's navigation colors and game frames untouched.
+local themes={
+ tribal={label="Modern Tribal",art=0,ink={.073,.069,.066},cedar={.19,.155,.133},sand={1,.935,.845},
+  teal={.31,.206,.14},turquoise={.4,.94,.83},selected={.055,.265,.25},muted={.845,.796,.72},
+  line={.46,.30,.195},accent={.98,.685,.43},panel={.096,.092,.086},card={.139,.133,.122}},
+ minimalist={label="Modern Minimalist",ink={.045,.068,.105},cedar={.105,.15,.205},sand={.88,.925,.98},
+  teal={.12,.30,.34},turquoise={.35,.94,.83},selected={.065,.265,.28},muted={.69,.76,.84},
+  line={.17,.225,.295},accent={.88,.925,.98},panel={.056,.083,.125},card={.081,.115,.166}},
+ fantasy={label="Modern Fantasy",art=1,ink={.065,.055,.12},cedar={.164,.143,.249},sand={.978,.949,1},
+  teal={.32,.237,.35},turquoise={1,.837,.52},selected={.33,.22,.115},muted={.802,.767,.912},
+  line={.43,.336,.213},accent={1,.837,.52},panel={.092,.073,.156},card={.125,.11,.2}}
+}
+local c=themes.tribal
+local bindings,controls={},{}
+local function colorText(t,rgb) t:SetTextColor(unpack(rgb)) end
+local function bind(t,key,apply)
+ bindings[#bindings+1]={t,key,apply}
+ apply(t,c[key])
+end
 local media="Interface\\AddOns\\TrailBlazer\\Media\\"
 local function glyph(t,i)
  t:SetTexture(media.."Interface")
@@ -32,16 +49,16 @@ if f.SetResizeBounds then f:SetResizeBounds(620,430) end
 local function fill(p,color,layer)
  local t=p:CreateTexture(nil,layer or "BACKGROUND")
  t:SetAllPoints()
- a.paint(t,color)
+ if type(color)=="string" then bind(t,color,a.paint) else a.paint(t,color) end
  return t
 end
-fill(f,c.ink)
+fill(f,"ink")
 local function trim(parent,point)
  local line=parent:CreateTexture(nil,"BORDER")
  line:SetPoint(point.."LEFT",parent,point.."LEFT")
  line:SetPoint(point.."RIGHT",parent,point.."RIGHT")
  line:SetHeight(1)
- a.paint(line,c.line)
+ bind(line,"line",a.paint)
 end
 trim(f,"TOP") trim(f,"BOTTOM")
 local locale=GetLocale and GetLocale() or "enUS"
@@ -56,7 +73,7 @@ end
 local function text(p,color)
  local t=p:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
  font(t,14)
- t:SetTextColor(unpack(color))
+ bind(t,color,colorText)
  t:SetJustifyH("LEFT")
  return t
 end
@@ -81,8 +98,9 @@ local function button(x,w,s,fn)
  local b=CreateFrame("Button",nil,f)
  b:SetPoint("TOPRIGHT",x,-10)
  b:SetSize(w,30)
+ controls[#controls+1]=b
  b.bg=surface(b,c.cedar,w<=36)
- b.caption=text(b,c.sand)
+ b.caption=text(b,"sand")
  b.caption:SetPoint("CENTER")
  b.caption:SetWidth(w-6)
  b.caption:SetJustifyH("CENTER")
@@ -112,8 +130,8 @@ local divider=f:CreateTexture(nil,"BORDER")
 divider:SetPoint("TOPLEFT",8,-49)
 divider:SetPoint("TOPRIGHT",-8,-49)
 divider:SetHeight(1)
-a.paint(divider,c.line)
-local title=text(f,c.turquoise)
+bind(divider,"line",a.paint)
+local title=text(f,"turquoise")
 font(title,17,true)
 local brand=f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
 local crest=f:CreateTexture(nil,"ARTWORK")
@@ -125,12 +143,12 @@ font(brand,21,true)
 brand:SetWidth(134)
 brand:SetJustifyH("LEFT")
 brand:SetText("TrailBlazer")
-brand:SetTextColor(unpack(c.sand))
+bind(brand,"accent",colorText)
 title:SetPoint("TOPLEFT",15,-62)
 title:SetPoint("TOPRIGHT",f,"TOPRIGHT",-387,-62)
 title:SetWordWrap(false)
 title:SetHeight(20)
-local footer=text(f,c.sand)
+local footer=text(f,"sand")
 footer:SetPoint("BOTTOMLEFT",13,11)
 footer:SetSize(154,17)
 footer:SetWordWrap(false)
@@ -379,13 +397,13 @@ end
 local follow
 local captions={}
 for _,pair in ipairs({{1412,"KALIMDOR"},{1429,"EASTERN KINGDOMS"},{2521,"ZEPHRAS ISLE"}}) do
- local t=text(board,c.sand)
+ local t=text(board,"sand")
  t:SetText(pair[2])
  t:SetShadowOffset(1,-2)
  font(t,13)
  captions[pair[1]]=t
 end
-local coordinates=text(f,c.sand)
+local coordinates=text(f,"sand")
 coordinates:SetPoint("BOTTOMLEFT",f,"BOTTOMLEFT",175,11)
 coordinates:SetHeight(17)
 coordinates:SetWordWrap(false)
@@ -627,11 +645,11 @@ menu:SetFrameLevel((f:GetFrameLevel() or 1)+30)
 menu:SetPoint("TOPRIGHT",f,"TOPRIGHT",-12,-92)
 menu:SetSize(356,311)
 menu:EnableMouse(true)
-fill(menu,c.ink)
+fill(menu,"ink")
 trim(menu,"TOP") trim(menu,"BOTTOM")
 menu:Hide()
 f.filters=menu
-local header=text(menu,c.sand)
+local header=text(menu,"accent")
 header:SetPoint("TOPLEFT",13,-13)
 header:SetText("Map markers")
 local specs={{"Available","Quest starts"},{"Turn-in","Turn-ins"},{"Objective","Objectives"},{"Loot","Item drops"},
@@ -694,24 +712,24 @@ local function filterState()
  f.filterButton.active=menu:IsShown()
  style(f.filterButton)
 end
-menu:SetScript("OnShow",filterState)
+
 menu:SetScript("OnHide",filterState)
 local search=CreateFrame("EditBox",nil,f)
 search:SetAutoFocus(false)
 search:SetPoint("TOPLEFT",f,"TOPLEFT",189,-10)
-search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-195,-10)
+search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-265,-10)
 search:SetHeight(30)
 search:SetFontObject("GameFontHighlight")
 font(search,15)
 search:SetTextInsets(35,9,0,0)
 search:SetMaxLetters(64)
-fill(search,{.082,.116,.166})
+fill(search,"card")
 local lens=search:CreateTexture(nil,"ARTWORK")
 glyph(lens,2)
 lens:SetSize(17,17)
 lens:SetPoint("LEFT",10,0)
-tint(lens,c.muted)
-local hint=text(search,c.muted)
+bind(lens,"muted",tint)
+local hint=text(search,"muted")
 hint:SetPoint("LEFT",35,0)
 hint:SetText("Find an NPC or service")
 search:SetScript("OnTextChanged",function(self) hint:SetShown(self:GetText()=="") end)
@@ -725,14 +743,14 @@ local dock=CreateFrame("Frame",nil,f)
 dock:SetPoint("TOPRIGHT",-7,-94)
 dock:SetPoint("BOTTOMRIGHT",-7,40)
 dock:SetWidth(324)
-fill(dock,{.056,.083,.125})
+fill(dock,"panel")
 trim(dock,"TOP")
-local heading=text(dock,c.sand)
+local heading=text(dock,"accent")
 heading:SetPoint("TOPLEFT",10,-48)
 font(heading,16,true)
 local rows,entries,offset,tab={},{},0,"Quests"
 local prompts={Search="Enter an NPC or service in the search bar.",Route="Click a marker to navigate or Shift-click an NPC row to add a stop.",Quests="Your quest log is empty.",Local="No local markers. Review Filters."}
-local empty=text(dock,c.sand)
+local empty=text(dock,"sand")
 empty:SetPoint("TOPLEFT",12,-91)
 empty:SetWidth(298)
 local log=button(0,145,"Open quest log",function()
@@ -791,14 +809,14 @@ local function refresh()
    rows[i]=b
    b:SetWidth(310)
 
-   local card=fill(b,{.081,.115,.166})
+   local card=fill(b,"card")
    b.card=card
    b.glyph=b:CreateTexture(nil,"ARTWORK")
    b.glyph:SetSize(24,24)
    b.glyph:SetPoint("TOPLEFT",8,-11)
-   b.nameLine=text(b,c.turquoise)
+   b.nameLine=text(b,"turquoise")
    font(b.nameLine,15,true)
-   b.sub=text(b,c.muted)
+   b.sub=text(b,"muted")
    for j,v in ipairs({b.nameLine,b.sub}) do
     v:SetPoint("TOPLEFT",8,-5-(j-1)*19)
     v:SetSize(290,17)
@@ -827,7 +845,7 @@ local function refresh()
     if e.first and e.first.id then GameTooltip:AddLine("Shift-click to add a route stop") end
     GameTooltip:Show()
    end)
-   b:SetScript("OnLeave",function(self) a.paint(self.card,{.081,.115,.166}) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+   b:SetScript("OnLeave",function(self) a.paint(self.card,c.card) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
   end
   b:ClearAllPoints()
   b:SetPoint("TOPLEFT",7,-top)
@@ -890,6 +908,84 @@ for i,value in ipairs({"Quests","Local","Search","Route"}) do
 end
 dock:EnableMouseWheel(true)
 dock:SetScript("OnMouseWheel",function(_,d) offset=offset-d refresh() end)
+-- Create each region once. Changing the skin doesn't reload terrain or the quest list.
+local ornament=f:CreateTexture(nil,"ARTWORK")
+ornament:SetSize(224,14)
+ornament:SetPoint("CENTER",divider,"CENTER")
+local picker=CreateFrame("Frame",nil,f)
+picker:SetFrameLevel((f:GetFrameLevel() or 1)+32)
+picker:SetPoint("TOPRIGHT",f,"TOPRIGHT",-10,-54)
+picker:SetSize(251,175)
+picker:EnableMouse(true)
+picker:Hide()
+fill(picker,"ink")
+trim(picker,"TOP") trim(picker,"BOTTOM")
+local label=text(picker,"accent")
+label:SetPoint("TOPLEFT",13,-11)
+label:SetText("Map theme   •   This character")
+f.themeChoices={}
+f.themeButton=button(-188,65,"Theme",function(self)
+ menu:Hide()
+ picker:SetShown(not picker:IsShown())
+ self.active=picker:IsShown()
+ style(self)
+end)
+picker:SetScript("OnHide",function()
+ f.themeButton.active=false
+ style(f.themeButton)
+end)
+local function applyTheme(key)
+ if not themes[key] then key="tribal" end
+ c=themes[key]
+ f.theme=key
+ if c.art then
+  crest:SetTexture(media.."Ornaments")
+  crest:SetTexCoord(c.art/8,(c.art+1)/8,.5,1)
+  ornament:SetTexture(media.."Ornaments")
+  ornament:SetTexCoord(0,1,c.art/4,(c.art+1)/4)
+ else glyph(crest,0) end
+ ornament:SetShown(c.art~=nil)
+ divider:SetShown(c.art==nil)
+ for _,v in ipairs(bindings) do v[3](v[1],c[v[2]]) end
+ for id,b in pairs(f.themeChoices) do
+  b.active=id==key
+  b.check:SetShown(b.active)
+  tint(b.check,c.turquoise)
+ end
+ for _,b in ipairs(controls) do style(b) end
+ for _,b in ipairs(rows) do
+  if b.entry and b.entry.done then colorText(b.nameLine,{1,.8,.37}) end
+ end
+end
+for i,id in ipairs({"tribal","minimalist","fantasy"}) do
+ local skin=themes[id]
+ local b=button(0,231,skin.label,function()
+  a.db.mapTheme=id
+  applyTheme(id)
+  picker:Hide()
+ end)
+ f.themeChoices[id]=b
+ b:SetParent(picker)
+ b:ClearAllPoints()
+ b:SetPoint("TOPLEFT",10,-37-(i-1)*44)
+ b:SetHeight(39)
+ b.caption:ClearAllPoints()
+ b.caption:SetPoint("LEFT",45,0)
+ b.caption:SetWidth(151)
+ b.caption:SetJustifyH("LEFT")
+ for j,rgb in ipairs({skin.line,skin.turquoise}) do
+  local chip=b:CreateTexture(nil,"ARTWORK")
+  glyph(chip,31)
+  chip:SetSize(13,13)
+  chip:SetPoint("LEFT",9+12*(j-1),0)
+  tint(chip,rgb)
+ end
+ b.check=b:CreateTexture(nil,"OVERLAY")
+ glyph(b.check,27)
+ b.check:SetSize(18,18)
+ b.check:SetPoint("RIGHT",-10,0)
+end
+menu:SetScript("OnShow",function() picker:Hide() filterState() end)
 local function layout()
  if not a.db then return end
  local width=f:GetWidth()
@@ -919,7 +1015,7 @@ bottom(-104,32,"-",function() zoom=math.max(fitWorld(),zoom/1.25) draw() end)
 f.sidebar=dock
 f.tabs=tabs
 local dirty,elapsed,dragTime=true,0,0
-f:SetScript("OnHide",function() menu:Hide() search:ClearFocus() a.surface(board,0,0,0,1,1) dx=nil f:StopMovingOrSizing() end)
+f:SetScript("OnHide",function() picker:Hide() menu:Hide() search:ClearFocus() a.surface(board,0,0,0,1,1) dx=nil f:StopMovingOrSizing() end)
 f:RegisterEvent("QUEST_LOG_UPDATE")
 f:RegisterEvent("MAP_EXPLORATION_UPDATED")
 f:SetScript("OnEvent",function(_,event)
@@ -970,6 +1066,7 @@ function a.worldMap(toggle)
  if IsInInstance() then return false end
  local id=a.read(C_Map.GetBestMapForUnit,"player")
  if not a.number(id) then return false end
+ applyTheme(a.db.mapTheme)
  if not a.db.filters then
   a.db.filters={}
   for i,pair in ipairs(specs) do
