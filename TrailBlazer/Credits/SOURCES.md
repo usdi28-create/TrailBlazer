@@ -34,3 +34,7 @@ QuestNPC.lua uses the same QuestieDB Forever snapshot and notices above. build_n
 SurfaceIndex.lua contains transformed TerrainWorldMap metadata by Dramacydal, MIT, commit 4961a817def519f2a7f7ebaa6b4982d2a5c776fe (https://github.com/Dramacydal/TerrainWorldMap). See LICENSE-TerrainWorldMap.txt. Run build_tiles.py with the path to the MapWise installation containing this metadata in NativeIndex.lua. Only the zone rectangles, map relationships and tile identifiers are used. Surface.lua renders client textures. No game artwork is distributed.
 
 Services.lua derives service categories from QuestieDB Forever NPC flag field 15. QuestNPC.lua also links objective item IDs to possible NPC drops using item field 2. Same source, license notes and build command as Alpha 15.
+
+### Outdoor map interface
+
+The original TrailBlazer controls and marker icons are in icons.svg. Rebuild Media/Interface.tga with sh build_icons.sh using librsvg and ImageMagick. Carlito Regular and Bold are distributed under the SIL Open Font License 1.1. See Carlito-OFL.txt and https://github.com/googlefonts/carlito.

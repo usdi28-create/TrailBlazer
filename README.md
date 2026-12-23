@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 20](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha20.zip) · [Previous download · Alpha 19](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha19.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 21](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha21.zip) · [Previous download · Alpha 20](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha20.zip) · [Routing research](RESEARCH.md)
 
 ## World Map shortcut
 
@@ -12,10 +12,10 @@ Left-click the launcher or use `/tb map` outside. Right-click the launcher for t
 
 - **World** fits both main continents and Zephras Isle in a single terrain view. Drag beyond zone boundaries, or zoom around the cursor. **Reset** fits the current zone. **My position** centers your character. **Follow** tracks movement until you pan. Paper mode stays within the current zone.
 - Terrain uses game textures for 50 maps. At world scale allow several seconds for tiles to fill. Ocean spacing between landmasses is illustrative. Distances and routing still use game coordinates. No new cross-continent transport routes or elevation readings are inferred.
-- **Filters** saves 14 marker categories per character. Right-click a pin to hide that spawn. Restore hidden clears individual exclusions. Show all resets both categories and spawns. A marker can have several roles. Search pins take priority. Dense markers share cells and the display is capped at 140. Zoom in to separate them.
+- The **funnel icon** beside World opens Filters and saves 14 marker categories per character. Right-click a pin to hide that spawn. Restore hidden clears individual exclusions. Show all resets both categories and spawns. A marker can have several roles. Search pins take priority. At 150% zoom or below, each NPC shows up to two spaced pins. Zoom in for more spawns. The map displays up to 140 pins.
 - **Quests** displays titles, levels and objective lines from the game log. **Open quest log** switches to the native interface for addon-drawn controls and Questie enhancements. TrailBlazer does not move or replace Blizzard frames. The separate marker layer uses 5,655 offline quest links and optional Questie availability data.
 - **Local** follows the area at the map center. **Search** shows the current page of NPC or service results. Click a linked row to center it, or Shift-click an NPC row to append a stop. Click an NPC pin to replace the route. **Route** lists stops with Next and Stop controls.
-- Drag the title bar to move or the lower right grip to resize. Fullscreen and Exit fullscreen share one button. Panel toggles the sidebar, which collapses below 865 UI units. X closes the map and keeps navigation active.
+- Drag the title bar to move or the lower right grip to resize. Hover over icons for tooltips. The corner brackets toggle fullscreen. The split rectangle toggles the sidebar, which collapses below 865 UI units. X closes the map and keeps navigation active.
 
 ## NPC search and outdoor guidance
 
@@ -52,9 +52,9 @@ The compact overlay and atlas share the same floor, terrain, zoom and markers. U
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-## Alpha 20 • Optional CheckThat suite
+## Alpha 21 • Optional CheckThat suite
 
-Install Alpha 20 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
+Install Alpha 21 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
 - [Quick outdoor map • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Quick-CheckThat.txt)
 - [Extended suite • 80 steps in 19 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)

@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 20 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 21 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -187,7 +187,7 @@ step("newzone","Cross a zone boundary","Walk to a neighboring outdoor zone with 
 event("zoneChange") out("open",1) out("tiles",0,"gt") capture("viewport","load")
 
 group("terrain","Terrain • Mulgore and Thunder Bluff")
-step("terrainview","Native terrain","In Mulgore open the map, click Reset and select terrain if parchment is displayed. Enable Vendors and Trainers in Filters.","Roads and buildings are visible. Zoom into Thunder Bluff and check that bridges match your minimap.")
+step("terrainview","Native terrain","In Mulgore open the map, click Reset and select terrain if parchment is displayed. Hover the funnel beside World, confirm the Filters tooltip and enable Vendors and Trainers.","Check that the funnel has no label, pins are spaced apart and footer coordinates are clear. Roads and buildings are visible. Zoom into Thunder Bluff and check that bridges match your minimap.")
 out("terrain",1) out("services",1,"ge") capture("viewport")
 step("citypin","City inside the zone","In Mulgore reset zoom and search for 2995. Click Tal in the Search tab if the panel is open.","Tal appears inside Thunder Bluff on the Mulgore map. Check the tower against the terrain.")
 out("terrain",1) out("search",1,"ge")
@@ -314,13 +314,13 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 20 Ragefire core"
+plan.title="TrailBlazer Alpha 21 Ragefire core"
 plan.sections={core}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)
 save("Ragefire",short)
 
-plan.title="TrailBlazer Alpha 20 Quick • outdoor map"
+plan.title="TrailBlazer Alpha 21 Quick • outdoor map"
 plan.sections={quick}
 local quickData=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0)

@@ -1,6 +1,25 @@
 -- Standalone viewport. All map art and POIs share one normalized transform.
 local _,a=...
-local c={ink={.055,.075,.08},cedar={.115,.15,.16},sand={1,.9,.69},teal=a.colors.teal,turquoise=a.colors.turquoise}
+local c={ink={.045,.068,.105},cedar={.105,.15,.205},sand={.88,.925,.98},teal={.12,.30,.34},
+ turquoise={.35,.94,.83},selected={.065,.265,.28},muted={.69,.76,.84},line={.17,.225,.295}}
+local media="Interface\\AddOns\\TrailBlazer\\Media\\"
+local function glyph(t,i)
+ t:SetTexture(media.."Interface")
+ local x,y=i%4,math.floor(i/4)
+ t:SetTexCoord((x+.01)/4,(x+.99)/4,(y+.01)/8,(y+.99)/8)
+end
+local function tint(t,color) t:SetVertexColor(unpack(color)) end
+local function surface(p,color,square)
+ local t=p:CreateTexture(nil,"BACKGROUND")
+ t:SetAllPoints()
+ if square then glyph(t,30)
+ else
+  t:SetTexture(media.."Interface")
+  t:SetTexCoord(.004,.496,.877,.998)
+ end
+ tint(t,color)
+ return t
+end
 local f=CreateFrame("Frame",nil,UIParent)
 a.outside=f
 f:Hide()
@@ -9,7 +28,7 @@ f:SetClampedToScreen(true)
 f:SetMovable(true)
 f:EnableMouse(true)
 f:SetResizable(true)
-if f.SetResizeBounds then f:SetResizeBounds(620,410) end
+if f.SetResizeBounds then f:SetResizeBounds(620,430) end
 local function fill(p,color,layer)
  local t=p:CreateTexture(nil,layer or "BACKGROUND")
  t:SetAllPoints()
@@ -22,68 +41,103 @@ local function trim(parent,point)
  line:SetPoint(point.."LEFT",parent,point.."LEFT")
  line:SetPoint(point.."RIGHT",parent,point.."RIGHT")
  line:SetHeight(1)
- a.paint(line,{.67,.48,.24})
+ a.paint(line,c.line)
 end
 trim(f,"TOP") trim(f,"BOTTOM")
-local function font(t,size)
+local locale=GetLocale and GetLocale() or "enUS"
+local function font(t,size,bold)
  local face=t:GetFont()
- if face then t:SetFont(face,size,"") end
+ if locale~="koKR" and locale~="zhCN" and locale~="zhTW" then
+  local ok,loaded=pcall(t.SetFont,t,media..(bold and "Carlito-Bold.ttf" or "Carlito-Regular.ttf"),size,"")
+  if ok and loaded then return end
+ end
+ if face then t:SetFont(face,size-1,"") end
 end
 local function text(p,color)
  local t=p:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
- font(t,12)
+ font(t,14)
  t:SetTextColor(unpack(color))
  t:SetJustifyH("LEFT")
  return t
 end
+local symbols={X=3,Fullscreen=4,Reset=7,Panel=24,["+"]=22,["-"]=23}
+local tips={X="Close map",Reset="Reset view",Panel="Toggle sidebar",["+"]="Zoom in",["-"]="Zoom out"}
+local function symbol(b,index,tip)
+ if not b.symbol then
+  b.symbol=b:CreateTexture(nil,"ARTWORK")
+  b.symbol:SetPoint("CENTER")
+  b.symbol:SetSize(19,19)
+ end
+ glyph(b.symbol,index)
+ b.tip=tip
+ b.caption:Hide()
+end
+local function style(b)
+ tint(b.bg,b.hover and c.teal or b.active and c.selected or c.cedar)
+ b.caption:SetTextColor(unpack(b.active and c.turquoise or c.sand))
+ if b.symbol then tint(b.symbol,(b.active or b.hover) and c.turquoise or c.sand) end
+end
 local function button(x,w,s,fn)
  local b=CreateFrame("Button",nil,f)
- b:SetPoint("TOPRIGHT",x,-5)
- b:SetSize(w,28)
- local bg=fill(b,c.cedar)
- trim(b,"BOTTOM")
+ b:SetPoint("TOPRIGHT",x,-10)
+ b:SetSize(w,30)
+ b.bg=surface(b,c.cedar,w<=36)
  b.caption=text(b,c.sand)
  b.caption:SetPoint("CENTER")
  b.caption:SetWidth(w-6)
  b.caption:SetJustifyH("CENTER")
  b.caption:SetWordWrap(false)
- b.bg=bg
- b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight","ADD")
  b.caption:SetText(s)
- b:SetScript("OnEnter",function() a.paint(bg,c.teal) end)
- b:SetScript("OnLeave",function() a.paint(bg,b.active and {.31,.22,.09} or c.cedar) end)
+ if symbols[s] then symbol(b,symbols[s],tips[s] or s) end
+ local function leave()
+  b.hover=false
+  style(b)
+  if b.tip and GameTooltip and GameTooltip:IsOwned(b) then GameTooltip:Hide() end
+ end
+ b:SetScript("OnEnter",function()
+  b.hover=true
+  style(b)
+  if b.tip then
+   GameTooltip:SetOwner(b,"ANCHOR_BOTTOM")
+   GameTooltip:SetText(b.tip)
+   GameTooltip:Show()
+  end
+ end)
+ b:SetScript("OnLeave",leave)
+ b:SetScript("OnHide",leave)
  b:SetScript("OnClick",fn)
  return b
 end
 local divider=f:CreateTexture(nil,"BORDER")
-divider:SetPoint("TOPLEFT",8,-37)
-divider:SetPoint("TOPRIGHT",-8,-37)
+divider:SetPoint("TOPLEFT",8,-49)
+divider:SetPoint("TOPRIGHT",-8,-49)
 divider:SetHeight(1)
-a.paint(divider,{.27,.26,.18})
+a.paint(divider,c.line)
 local title=text(f,c.turquoise)
-font(title,14)
+font(title,17,true)
 local brand=f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
 local crest=f:CreateTexture(nil,"ARTWORK")
-crest:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-crest:SetTexCoord(.08,.92,.08,.92)
-crest:SetSize(24,24)
-crest:SetPoint("TOPLEFT",11,-8)
-brand:SetPoint("TOPLEFT",42,-10)
-font(brand,20)
+glyph(crest,0)
+crest:SetSize(32,32)
+crest:SetPoint("TOPLEFT",12,-9)
+brand:SetPoint("TOPLEFT",49,-13)
+font(brand,21,true)
 brand:SetWidth(134)
 brand:SetJustifyH("LEFT")
 brand:SetText("TrailBlazer")
-brand:SetTextColor(1,.79,.39)
-title:SetPoint("TOPLEFT",13,-48)
-title:SetPoint("TOPRIGHT",f,"TOPRIGHT",-415,-48)
+brand:SetTextColor(unpack(c.sand))
+title:SetPoint("TOPLEFT",15,-62)
+title:SetPoint("TOPRIGHT",f,"TOPRIGHT",-387,-62)
 title:SetWordWrap(false)
-title:SetHeight(16)
+title:SetHeight(20)
 local footer=text(f,c.sand)
-footer:SetPoint("BOTTOMLEFT",10,8)
+footer:SetPoint("BOTTOMLEFT",13,11)
+footer:SetSize(154,17)
+footer:SetWordWrap(false)
 local board=CreateFrame("Frame",nil,f)
 f.board=board
-board:SetPoint("TOPLEFT",7,-77)
-board:SetPoint("BOTTOMRIGHT",-7,35)
+board:SetPoint("TOPLEFT",7,-94)
+board:SetPoint("BOTTOMRIGHT",-7,40)
 board:SetClipsChildren(true)
 board:EnableMouse(true)
 board:EnableMouseWheel(true)
@@ -151,10 +205,8 @@ local function load(id,l,files)
  f.tileCount=n
 end
 
-local icons={Loot="INV_Misc_Bag_09",Flight="Ability_Mount_Wyvern_01",Inn="INV_Misc_Rune_01",Bank="INV_Misc_Bag_10",
- Auction="INV_Misc_Coin_01",Stable="Ability_Hunter_BeastCall",Repair="Trade_BlackSmithing",
- Trainer="INV_Misc_Book_09",Vendor="INV_Misc_Bag_07",Destination="INV_Misc_Map_01",
- Objective="Ability_Hunter_SniperShot",Search="INV_Misc_Spyglass_03"}
+local icons={Available=8,["Turn-in"]=9,Objective=10,Loot=11,Flight=12,Inn=13,Bank=14,
+ Auction=15,Vendor=16,Repair=17,Trainer=18,Stable=19,Search=20,Destination=21}
 local function wide()
  return not a.db.paperZone and a.zoneRects[map]~=nil
 end
@@ -164,15 +216,7 @@ end
 local function hidden(kind)
  return a.db.filters and a.db.filters[kind]
 end
-local function badge(icon,kind)
- if kind=="Available" or kind=="Turn-in" then
-  icon:SetTexture(kind=="Available" and "Interface\\GossipFrame\\AvailableQuestIcon" or "Interface\\GossipFrame\\ActiveQuestIcon")
-  icon:SetTexCoord(0,1,0,1)
- else
-  icon:SetTexture("Interface\\Icons\\"..icons[kind])
-  icon:SetTexCoord(.08,.92,.08,.92)
- end
-end
+local function badge(icon,kind) glyph(icon,icons[kind] or icons.Search) end
 local function collect()
  items={}
  f.quests={}
@@ -271,7 +315,7 @@ end
 local draw
 local function makePin()
  local b=CreateFrame("Button",nil,board)
- b:SetSize(19,19)
+ b:SetSize(23,23)
  local icon=b:CreateTexture(nil,"ARTWORK")
  icon:SetAllPoints()
  b.icon=icon
@@ -342,7 +386,7 @@ for _,pair in ipairs({{1412,"KALIMDOR"},{1429,"EASTERN KINGDOMS"},{2521,"ZEPHRAS
  captions[pair[1]]=t
 end
 local coordinates=text(f,c.sand)
-coordinates:SetPoint("BOTTOMLEFT",f,"BOTTOMLEFT",190,11)
+coordinates:SetPoint("BOTTOMLEFT",f,"BOTTOMLEFT",175,11)
 coordinates:SetHeight(17)
 coordinates:SetWordWrap(false)
 local function zoneCoords(id,x,y)
@@ -405,14 +449,22 @@ draw=function()
    t:Show()
   else t:Hide() end
  end
- local cells,n={},0
+ -- Check adjacent buckets too, so two pins cannot touch across a cell edge.
+ local cells,repeats,n={},{},0
+ local gap=zoom<.5 and 45 or zoom<=1.5 and 33 or 25
  local function pin(p)
   local x,y=ox+p.x*w,oy+p.y*h
   if x<0 or x>bw or y<0 or y>bh then return end
-  local gap=wide() and zoom<.5 and 33 or 20
+  if p.id and zoom<=1.5 and (repeats[p.id] or 0)>=2 then return end
   local cell=math.floor(x/gap)*10000+math.floor(y/gap)
-  if cells[cell] then return end
-  cells[cell]=true
+  for i=-1,1 do
+   for j=-1,1 do
+    local q=cells[cell+i*10000+j]
+    if q and math.abs(x-q.x)<gap and math.abs(y-q.y)<gap then return end
+   end
+  end
+  cells[cell]={x=x,y=y}
+  if p.id then repeats[p.id]=(repeats[p.id] or 0)+1 end
   n=n+1
   local b=pins[n] or makePin()
   pins[n],b.data=b,p
@@ -428,10 +480,19 @@ draw=function()
   local x,y=project(goal.map,goal.x,goal.y)
   if x then pin({map=goal.map,u=goal.x,v=goal.y,x=x,y=y,name=goal.name,kind="Destination"}) end
  end
- for _,p in ipairs(items) do if n>=140 then break end pin(p) end
+ -- Reserve space for fixed quest givers before drawing creature spawn areas.
+ local function priority(kind)
+  return kind=="Search" or kind=="Turn-in" or kind=="Available"
+ end
+ for _,first in ipairs({true,false}) do
+  for _,p in ipairs(items) do
+   if n>=140 then break end
+   if priority(p.kind)==first then pin(p) end
+  end
+ end
  for i=n+1,#pins do pins[i]:Hide() end
  f.pins,f.count,f.zoom=pins,n,zoom
- footer:SetText(("%d%%   •   %d pins   •   %s"):format(zoom*100,n,wide() and "Terrain" or "Paper"))
+ footer:SetText(("%d%%   •   %d pins"):format(zoom*100,n))
  updatePlayer()
 end
 local function cursor()
@@ -440,7 +501,7 @@ local function cursor()
  return x/scale-board:GetLeft(),board:GetTop()-y/scale
 end
 local function readout()
- local width=f:GetWidth()-385
+ local width=f:GetWidth()-326
  if width<200 then coordinates:Hide() return end
  coordinates:SetWidth(width)
  local p=a.read(C_Map.GetPlayerMapPosition,map,"player")
@@ -507,11 +568,12 @@ local function window()
  if f.left and f.top then f:SetPoint("TOPLEFT",UIParent,"BOTTOMLEFT",f.left,f.top)
  else f:SetPoint("CENTER") end
 end
-f.expand=button(-40,108,"Fullscreen",function(self)
+f.expand=button(-48,32,"Fullscreen",function(self)
  if f.full then
   f.full=false
   window()
   self.caption:SetText("Fullscreen")
+  symbol(self,4,"Fullscreen")
  else
   f.left,f.top=f:GetLeft(),f:GetTop()
   a.db.worldW,a.db.worldH=f:GetWidth(),f:GetHeight()
@@ -519,18 +581,19 @@ f.expand=button(-40,108,"Fullscreen",function(self)
   f:ClearAllPoints()
   f:SetAllPoints(UIParent)
   self.caption:SetText("Exit fullscreen")
+  symbol(self,5,"Exit fullscreen")
  end
  a.testEvent(f.full and "expandZone" or "restoreZone")
  grip:SetShown(not f.full)
  draw()
 end)
-button(-5,30,"X",function() f:Hide() end)
-button(-154,61,"Reset",function() f.follow=false follow.caption:SetText("Follow") a.testEvent("resetZone") zoom,cx,cy=1,.5,.5 draw() end)
-button(-220,62,"Clear",function() a.testEvent("clearSearch") a.searchNPC=nil collect() draw() end)
+button(-10,32,"X",function() f:Hide() end)
+button(-86,32,"Reset",function() f.follow=false follow.caption:SetText("Follow") a.testEvent("resetZone") zoom,cx,cy=1,.5,.5 draw() end)
+button(-124,58,"Clear",function() a.testEvent("clearSearch") a.searchNPC=nil collect() draw() end)
 local function tool(x,width,label,fn)
  local b=button(x,width,label,fn)
  b:ClearAllPoints()
- b:SetPoint("TOPRIGHT",f,"TOPRIGHT",x,-41)
+ b:SetPoint("TOPRIGHT",f,"TOPRIGHT",x,-56)
  return b
 end
 local function centerPlayer()
@@ -561,10 +624,10 @@ f.world=tool(-265,64,"World",function()
 end)
 local menu=CreateFrame("Frame",nil,f)
 menu:SetFrameLevel((f:GetFrameLevel() or 1)+30)
-menu:SetPoint("TOPRIGHT",f,"TOPRIGHT",-12,-75)
+menu:SetPoint("TOPRIGHT",f,"TOPRIGHT",-12,-92)
 menu:SetSize(356,311)
 menu:EnableMouse(true)
-fill(menu,{.055,.076,.089})
+fill(menu,c.ink)
 trim(menu,"TOP") trim(menu,"BOTTOM")
 menu:Hide()
 f.filters=menu
@@ -581,7 +644,7 @@ local function repaint()
   local b=choices[pair[1]]
   local on=not hidden(pair[1])
   b.active=on
-  a.paint(b.bg,on and {.07,.24,.23} or c.cedar)
+  style(b)
   b.caption:SetText((on and "|cff63e6bc+|r  " or "|cffbbbbbb- |r  ")..pair[2])
  end
 end
@@ -623,17 +686,33 @@ end
 option(10,273,103,"Show all",function() all(false) end)
 option(119,273,103,"Hide all",function() all(true) end)
 option(228,273,117,"Done",function() menu:Hide() end)
-f.filterButton=tool(-334,75,"Filters",function()
+f.filterButton=tool(-334,36,"",function()
  if menu:IsShown() then menu:Hide() else repaint() menu:Show() end
 end)
-local search=CreateFrame("EditBox",nil,f,"InputBoxTemplate")
+symbol(f.filterButton,1,"Filters")
+local function filterState()
+ f.filterButton.active=menu:IsShown()
+ style(f.filterButton)
+end
+menu:SetScript("OnShow",filterState)
+menu:SetScript("OnHide",filterState)
+local search=CreateFrame("EditBox",nil,f)
 search:SetAutoFocus(false)
-search:SetPoint("TOPLEFT",f,"TOPLEFT",186,-7)
-search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-301,-7)
-search:SetHeight(24)
+search:SetPoint("TOPLEFT",f,"TOPLEFT",189,-10)
+search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-195,-10)
+search:SetHeight(30)
+search:SetFontObject("GameFontHighlight")
+font(search,15)
+search:SetTextInsets(35,9,0,0)
 search:SetMaxLetters(64)
-local hint=text(search,{.65,.72,.73})
-hint:SetPoint("LEFT",5,0)
+fill(search,{.082,.116,.166})
+local lens=search:CreateTexture(nil,"ARTWORK")
+glyph(lens,2)
+lens:SetSize(17,17)
+lens:SetPoint("LEFT",10,0)
+tint(lens,c.muted)
+local hint=text(search,c.muted)
+hint:SetPoint("LEFT",35,0)
 hint:SetText("Find an NPC or service")
 search:SetScript("OnTextChanged",function(self) hint:SetShown(self:GetText()=="") end)
 search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
@@ -643,14 +722,14 @@ search:SetScript("OnEnterPressed",function(self)
  if q~="" then a.command("find "..q) end
 end)
 local dock=CreateFrame("Frame",nil,f)
-dock:SetPoint("TOPRIGHT",-7,-77)
-dock:SetPoint("BOTTOMRIGHT",-7,35)
+dock:SetPoint("TOPRIGHT",-7,-94)
+dock:SetPoint("BOTTOMRIGHT",-7,40)
 dock:SetWidth(324)
-fill(dock,{.092,.105,.107})
+fill(dock,{.056,.083,.125})
 trim(dock,"TOP")
 local heading=text(dock,c.sand)
 heading:SetPoint("TOPLEFT",10,-48)
-font(heading,14)
+font(heading,16,true)
 local rows,entries,offset,tab={},{},0,"Quests"
 local prompts={Search="Enter an NPC or service in the search bar.",Route="Click a marker to navigate or Shift-click an NPC row to add a stop.",Quests="Your quest log is empty.",Local="No local markers. Review Filters."}
 local empty=text(dock,c.sand)
@@ -704,7 +783,7 @@ local function refresh()
  local top=76
  for i=1,count-offset do
   local e=entries[i+offset]
-  local rowHeight=math.min(128,math.max(48,30+17*#e.details))
+  local rowHeight=math.min(128,math.max(52,34+17*#e.details))
   if top+rowHeight>dock:GetHeight()-5 then break end
   local b=rows[i]
   if not b then
@@ -712,13 +791,14 @@ local function refresh()
    rows[i]=b
    b:SetWidth(310)
 
-   fill(b,i%2==1 and {.125,.142,.14} or {.11,.12,.12})
-   b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+   local card=fill(b,{.081,.115,.166})
+   b.card=card
    b.glyph=b:CreateTexture(nil,"ARTWORK")
    b.glyph:SetSize(24,24)
    b.glyph:SetPoint("TOPLEFT",8,-11)
    b.nameLine=text(b,c.turquoise)
-   b.sub=text(b,c.sand)
+   font(b.nameLine,15,true)
+   b.sub=text(b,c.muted)
    for j,v in ipairs({b.nameLine,b.sub}) do
     v:SetPoint("TOPLEFT",8,-5-(j-1)*19)
     v:SetSize(290,17)
@@ -738,6 +818,7 @@ local function refresh()
     end
    end)
    b:SetScript("OnEnter",function(self)
+    a.paint(self.card,c.cedar)
     local e=self.entry
     GameTooltip:SetOwner(self,"ANCHOR_LEFT")
     GameTooltip:AddLine(e.title,1,.82,.4)
@@ -746,7 +827,7 @@ local function refresh()
     if e.first and e.first.id then GameTooltip:AddLine("Shift-click to add a route stop") end
     GameTooltip:Show()
    end)
-   b:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+   b:SetScript("OnLeave",function(self) a.paint(self.card,{.081,.115,.166}) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
   end
   b:ClearAllPoints()
   b:SetPoint("TOPLEFT",7,-top)
@@ -761,7 +842,7 @@ local function refresh()
   if b.glyph:IsShown() then badge(b.glyph,kind) end
   for j,t in ipairs({b.nameLine,b.sub}) do
    t:ClearAllPoints()
-   t:SetPoint("TOPLEFT",b.glyph:IsShown() and 41 or 9,-5-19*(j-1))
+   t:SetPoint("TOPLEFT",b.glyph:IsShown() and 41 or 12,-7-19*(j-1))
    t:SetWidth(b.glyph:IsShown() and 259 or 290)
   end
   b.nameLine:SetText(e.title)
@@ -777,8 +858,7 @@ function f.refreshList(list)
  f.lastSearch=a.searchNPC
  for k,v in pairs(tabs) do
   v.active=k==tab
-  a.paint(v.bg,v.active and {.31,.22,.09} or c.cedar)
-  v.caption:SetTextColor(unpack(v.active and {1,.84,.42} or c.sand))
+  style(v)
  end
  entries={}
  if tab=="Quests" then entries=f.quests or {}
@@ -815,10 +895,10 @@ local function layout()
  local width=f:GetWidth()
  local show=width>=865 and not a.db.collapseList
  dock:SetShown(show)
- search:SetShown(width>=690)
+ search:SetShown(width>=605)
  board:ClearAllPoints()
- board:SetPoint("TOPLEFT",7,-77)
- board:SetPoint("BOTTOMRIGHT",show and -337 or -7,35)
+ board:SetPoint("TOPLEFT",7,-94)
+ board:SetPoint("BOTTOMRIGHT",show and -337 or -7,40)
 
  refresh()
 end
@@ -826,15 +906,15 @@ f:SetScript("OnSizeChanged",layout)
 local function bottom(x,width,label,fn)
  local b=button(0,width,label,fn)
  b:ClearAllPoints()
- b:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",x,4)
+ b:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",x,5)
 end
-bottom(-28,62,"Panel",function()
+bottom(-28,32,"Panel",function()
  if f:GetWidth()<865 then f:SetWidth(math.min(950,UIParent:GetWidth())) a.db.collapseList=false
  else a.db.collapseList=not a.db.collapseList end
  layout()
 end)
-bottom(-95,32,"+",function() zoom=math.min(64,zoom*1.25) draw() end)
-bottom(-132,32,"-",function() zoom=math.max(fitWorld(),zoom/1.25) draw() end)
+bottom(-66,32,"+",function() zoom=math.min(64,zoom*1.25) draw() end)
+bottom(-104,32,"-",function() zoom=math.max(fitWorld(),zoom/1.25) draw() end)
 
 f.sidebar=dock
 f.tabs=tabs

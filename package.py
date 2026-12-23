@@ -15,10 +15,12 @@ with TemporaryDirectory(dir=root) as temp:
     path = directory / name
     with ZipFile(path, "w", ZIP_DEFLATED) as archive:
         for f in sorted(addon.rglob("*")):
-            if f.is_file() and f.suffix in {".lua", ".toc", ".md", ".txt"}:
+            if f.is_file() and f.suffix in {".lua", ".toc", ".md", ".txt", ".tga", ".ttf"}:
                 archive.write(f, f.relative_to(root).as_posix())
     with ZipFile(path) as archive:
         assert archive.testzip() is None
+        for asset in ("Interface.tga", "Carlito-Regular.ttf", "Carlito-Bold.ttf"):
+            assert archive.getinfo("TrailBlazer/Media/" + asset).file_size > 0
         archive.extractall(dest)
     assert list(dest.iterdir()) == [dest / "TrailBlazer"]
     run(["luac5.1", "-p", *sorted(dest.rglob("*.lua"))], check=True)

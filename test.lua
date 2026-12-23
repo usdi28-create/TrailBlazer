@@ -19,6 +19,9 @@ local function frame()
  function f:SetStartPoint(_,_,x,y) self.x,self.y=x,y end
  function f:SetEndPoint(_,_,x,y) self.u,self.v=x,y end
  function f:SetAlpha(v) self.alpha=v end
+ function f:SetPoint(anchor,parent,relative,x,y)
+  if anchor=="CENTER" and relative=="TOPLEFT" then self.pinX,self.pinY=x,y end
+ end
  function f:SetText(t) self.text=t end
  function f:CreateLine()
   local l=frame()
@@ -1119,6 +1122,14 @@ do
  assert(panel.surfaceCount>0 and panel.sidebar.visible and panel.quests[1].first.id==2955)
  local kinds={}
  for i=1,panel.count do kinds[panel.pins[i].data.kind]=true end
+ assert(panel.filterButton.symbol and panel.filterButton.caption.text=="" and panel.filterButton.tip=="Filters")
+ for i=1,panel.count do
+  local b=panel.pins[i]
+  for j=1,i-1 do
+   local other=panel.pins[j]
+   assert(math.abs(other.pinX-b.pinX)>=33 or math.abs(other.pinY-b.pinY)>=33)
+  end
+ end
  assert(kinds.Loot and kinds.Available and (kinds.Vendor or kinds.Trainer))
  panel.view.scripts.OnClick()
  assert(panel.surfaceCount==0 and a.db.paperZone)
