@@ -1,6 +1,6 @@
 # TrailBlazer · WoW Forever
 
-[Download TrailBlazer 1.0.0 Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Previous download · Alpha 14](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha14.zip) · [Routing research](RESEARCH.md)
+[Download TrailBlazer 1.0.0 Alpha 18](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha18.zip) · [Previous download · Alpha 17](https://github.com/usdi28-create/TrailBlazer/raw/main/TrailBlazer-1.0.0-alpha17.zip) · [Routing research](RESEARCH.md)
 
 ## World Map shortcut
 
@@ -50,20 +50,25 @@ The compact overlay and atlas share the same floor, terrain, zoom and markers. U
 - **Correct a known landmark.** Stand still at a known numbered checkpoint, wait for a fresh estimate with uncertainty at most three yards and use `/tb learn 12` for point 12. Corrections over eight yards are refused. The adjustment fades over 32 yards. Use `/tb learn reset` to erase corrections, entrances and learned heights.
 - **Check for conflicts.** Pause other live trackers before Locate. TrailBlazer watches for rapidly changing pins while the map is open, refuses to borrow during detected switching and releases tracking if ownership changes. This cannot detect every conflict.
 
-## Alpha 14 • Optional CheckThat suite
+## Alpha 18 • Optional CheckThat suite
 
-Install Alpha 14 first. CheckThat 1.5.0 is optional for navigation. Pick one plan, since importing a different plan changes the default for TrailBlazer.
+Install Alpha 18 for the new diagnostics. CheckThat 1.7.4 was used for offline verification. Navigation works without CheckThat. Pick one plan, since importing a different plan changes the default for TrailBlazer.
 
-- [Full suite • 48 steps in 13 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
+- [Quick outdoor map • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Quick-CheckThat.txt)
+- [Extended suite • 71 steps in 17 sections](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Suite-CheckThat.txt)
 - [Ragefire core only • eight steps](https://raw.githubusercontent.com/usdi28-create/TrailBlazer/main/tests/TrailBlazer-Ragefire-CheckThat.txt)
 
 1. Finish or export any open run. Copy the complete string from your chosen link into `/ct import`.
-2. In the CheckThat start screen choose the sections you want and select **Start run**. For a first pass, choose **Ragefire Chasm • core** and start outdoors. The slash command `/ct start TrailBlazer` starts every section of the imported plan.
+2. In the CheckThat start screen choose the sections you want and select **Start run**. For a first pass, use **Quick • outdoor map** outdoors, out of combat, with the map closed. If another addon owns /tb, substitute /trailblazer. The slash command `/ct start TrailBlazer` starts every section of the imported plan.
 3. Do the action after its step opens. Wait for checks to update before scoring. Snapshots refresh every half second and metric captures every five seconds. Use Skip for unavailable actions, including Locate checks with native coordinates. Keep the collector enabled. The launcher test checks a real click and the atlas opening.
 4. Use `/ct export` to copy the results. Share privately if desired. CheckThat includes character and client metadata in its export.
 
 | Section | What to check |
 | --- | --- |
+| Quick outdoor map | Shortcut, artwork, zoom, pan, reset, resize, fullscreen, restore and close |
+| NPC search and navigation | Search, click a spawn, clear results and keep guidance after closing. This test replaces the active route. |
+| Quest NPCs and Questie | Compare direct creature markers, toggle visibility, verify a turn-in and check Questie. Skip unmapped quests. |
+| Keybindings and addon compatibility | Opt out and back in, optionally test and restore a secondary key, check EllesmereUI and cross zones |
 | Ragefire core | Collector, entry, acquisition, turns, combat pause and resume, pin release and outdoor atlas return |
 | Resizable map and arrow only | Resize, close the overlay and restore the map without losing progress |
 | Floor maps | Blackmaw layers, panning, zoom, automatic view and Hyjal Summit preview |
@@ -77,12 +82,13 @@ Install Alpha 14 first. CheckThat 1.5.0 is optional for navigation. Pick one pla
 
 Only an active TrailBlazer test receives measurements. No character names or map coordinates are sent by TrailBlazer. Passing capture steps retain the last matching summary for that attempt. CheckThat keeps a bounded log, so long delays can lose evidence. The player verifies visual correctness, terrain, safe movement, pin restoration and other addon behavior. The suite does not control the character.
 
+- Outdoor captures record viewport dimensions, zoom percentage, fullscreen, tile and visible pin counts, shortcut preference, marker types and whether Questie and EllesmereUI are loaded. Inspect the actual behavior of the other addons yourself. The optional secondary key check requires restoring the original key in WoW settings.
 - Timing includes first fix in milliseconds, accepted fixes per second since acquisition, current age, sampled gaps of at least 0.6 seconds and rejected spikes. Restarting Locate resets its fix statistics.
 - Quality includes estimated uncertainty, camera zoom and peak displacement from the first stationary sample. Movement or loss of fresh estimates restarts that sample. At a known point use `/tb measure 1` with the correct walk selected. This compares an uncorrected fix with route point 1 without saving a correction. Landmark offset includes any difference between where you stand and the recorded point. Neither drift nor uncertainty proves absolute accuracy.
 - Load includes accumulated locator seconds, current and lowest sampled game FPS, cached addon memory in KB and its change from baseline, and tracker conflicts. FPS is game-wide. Memory can be stale. Missing measurements use -1. The addon does not force memory scans.
 - Solver records accepted motion fits, camera calibration samples, solves and rejects. Zero motion fits alone does not establish a fault.
 
-The known outdoor atlas issue remains a regression test. Alpha 14 adds floor maps to both views. Live results are still needed. To regenerate both plans and verify scoring and exports, set `CHECK` to the installed CheckThat directory and run `lua5.1 tests/checkthat.lua` in this repository.
+The known outdoor atlas issue remains a regression test. Alpha 14 adds floor maps to both views. Live results are still needed. To regenerate all three plans and verify scoring and exports, set `CHECK` to the installed CheckThat directory and run `lua5.1 tests/checkthat.lua` in this repository.
 
 ## Precision tracking
 

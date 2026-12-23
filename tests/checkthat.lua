@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 14 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 18 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -123,6 +123,69 @@ for _,d in ipairs({
  snap("instance",id) snap("following",1) snap("position",1) capture("timing","load")
  exit(key.."exit")
 end
+-- The quick plan is the first section of the extended plan.
+local core=plan.sections[1]
+local function out(key,value,op)
+ snap(key,value,op)
+ st.assertions[#st.assertions].key="outdoor"
+end
+group("quick","Quick • outdoor map")
+local quick=section
+step("zoneopen","Open the zone map","Outdoors, close both maps. Enable /tb mapkey on and press your World Map key. Exit fullscreen if necessary.","One TrailBlazer map opens with readable terrain and a player arrow. Wait for the measurements.")
+event("mapPress") out("open",1) out("tiles",0,"gt") out("full",0) capture("viewport","load")
+step("zonezoom","Zoom in","Click Reset and scroll up several notches near the player.","Terrain and nearby markers stay aligned under the cursor.")
+event("wheelZoom") out("zoomPct",125,"ge")
+step("zonepan","Pan","While zoomed in, drag the terrain toward the middle and release. Try the opposite direction if at an edge.","The view moves with the drag. The player stays at the same location relative to terrain.")
+event("panZone") out("open",1)
+step("zonefit","Fit the zone","Click Reset.","The entire zone fits again.")
+event("resetZone") out("zoomPct",100)
+step("zonesize","Resize the window","Drag the lower right grip to change the window size and release.","Terrain keeps its shape and controls remain readable.")
+event("resizeZone") out("full",0) out("open",1) capture("viewport")
+step("zonefull","Enter fullscreen","Click Fullscreen once. If CheckThat is covered, move its window or skip this check.","The window fills the screen and offers Exit fullscreen.")
+event("expandZone") out("full",1)
+step("zonerestore","Restore window","Click Exit fullscreen once.","The prior window size and position return.")
+event("restoreZone") out("open",1) out("full",0) capture("viewport")
+step("zoneclose","Close with the same key","Press your World Map shortcut again.","The TrailBlazer map closes. No second map opens.")
+event("mapPress") out("open",0)
+table.remove(plan.sections)
+table.insert(plan.sections,1,quick)
+
+group("npc","NPC search and navigation")
+step("findnpc","Find a local NPC","In Thunder Bluff use /tb find 2995. Elsewhere search for an NPC in your zone with /tb find NAME. Zoom in if pins overlap.","Hover a spyglass. Check the NPC name and coordinates against the search result or the actual NPC.")
+event("searchNPC") out("search",1,"ge") capture("markers")
+step("pinnpc","Navigate to a spawn","This replaces the current route. Click a search pin well away from you on the same map.","The map icon replaces that pin. Confirm the arrow and selected NPC match.")
+event("clickNPC") out("goal",1) out("queued",1) capture("markers")
+step("clearnpc","Clear the search","Click Clear before reaching the destination.","Search markers disappear and your destination remains.")
+event("clearSearch") out("search",0) out("goal",1)
+step("keepnpc","Keep directions","Close the window with X while away from the destination.","The map closes and the arrow keeps guiding you. Use /tb stop after scoring.")
+out("open",0) out("queued",1) snap("arrow","off","ne")
+
+group("quest","Quest NPCs and Questie")
+step("targetnpc","Compare a creature quest","Open /tb map with an incomplete kill quest in this zone. Enable Quests, clear search and reset zoom. Skip if no direct NPC is mapped.","Verify a target icon for the right creature. Compare with Questie if enabled.")
+out("targets",1,"ge") capture("markers")
+step("hidequest","Hide quest markers","Click Quests to hide the markers.","Only TrailBlazer quest pins disappear. Questie remains unchanged.")
+event("questsOff") out("quests",0) out("targets",0) out("returns",0)
+step("showquest","Restore quest markers","Click Q off to restore the markers.","The NPC markers return.")
+event("questsOn") out("quests",1) out("targets",1,"ge")
+step("turnnpc","Verify the turn-in","Finish a mapped quest. Open /tb map in the turn-in zone before handing it in.","Hover the envelope to verify the correct NPC. Confirm the completed quest no longer shows its own targets.")
+out("returns",1,"ge") capture("markers")
+step("questcompat","Check Questie","With Questie loaded, check its tracker and options. Open /tb map and compare a shared quest. Skip if Questie is disabled.","Both addons respond normally. Record any mismatched NPCs in a note.")
+out("questie",1) out("open",1) capture("markers")
+
+group("bindings","Keybindings and addon compatibility")
+step("disablekey","Restore the standard map","Close maps, run /tb mapkey off and press your map key. Close the standard map again.","The normal world map responds without TrailBlazer opening.")
+out("key",0) out("open",0)
+step("enablekey","Enable the shortcut","Run /tb mapkey on and press your World Map shortcut outdoors.","Only TrailBlazer opens.")
+event("mapPress") out("open",1) out("key",1)
+step("newkey","Try a secondary key","Optional. Note current bindings, close maps and assign an unused second World Map key in WoW. Apply, close settings and press it.","TrailBlazer opens on that key. Skip if you prefer to leave bindings unchanged.")
+event("bindingChanged") event("mapPress") out("open",1)
+step("oldkey","Restore bindings","If changed, close maps and restore the original bindings. Apply and try the original key.","The original map shortcut works. Confirm the temporary key is free.")
+event("bindingChanged") event("mapPress") out("open",1)
+step("euicompat","Check EllesmereUI","With EllesmereUI enabled, open its options and check another minimap button. Then left-click TrailBlazer in the collector or on the minimap.","Options, other buttons and commands still work. TrailBlazer opens the zone map.")
+event("launcherClick") out("eui",1) out("open",1) capture("markers")
+step("newzone","Cross a zone boundary","Walk to a neighboring outdoor zone with the map open. Do this away from hazards.","Terrain, position and pin set update to the new zone. Check the zone name.")
+event("zoneChange") out("open",1) out("tiles",0,"gt") capture("viewport","load")
+
 local errs=ns.Plan.Validate(plan)
 assert(#errs==0,table.concat(errs,'\n'))
 local data=assert(ns.Codec.Encode(plan))
@@ -138,7 +201,7 @@ for _,sec in ipairs(p.sections) do
     local good=check.op=="ne" and "Camera" or check.op=="gt" and check.value+1 or check.value
     local bad=check.op=="eq" and "different" or check.op=="ge" and check.value-1 or check.value
     for expected,value in pairs({pass=good,fail=bad}) do
-     ns.Entries.SetSnapshot("TrailBlazer","nav",{[check.path]=value})
+     ns.Entries.SetSnapshot("TrailBlazer",check.key,{[check.path]=value})
      assert(ns.Evidence.Check(check,{},p,{})==expected,step.id.." "..check.path)
      checked=checked+1
     end
@@ -231,8 +294,53 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 14 Ragefire core"
-plan.sections={plan.sections[1]}
+plan.title="TrailBlazer Alpha 18 Ragefire core"
+plan.sections={core}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)
 save("Ragefire",short)
+
+plan.title="TrailBlazer Alpha 18 Quick • outdoor map"
+plan.sections={quick}
+local quickData=assert(ns.Codec.Encode(plan))
+assert(#ns.Plan.Validate(plan)==0)
+local qp=assert(ns.App.ImportPlan(quickData))
+assert(#ns.Plan.Steps(qp,"forever-camelot")==8)
+ctx.plan,ctx.selected,ctx.now=qp,{"quick"},now
+active=assert(ns.Run.New(ctx))
+a.currentInstance=nil
+local width=800
+local panel={visible=true,tileCount=12,count=0,zoom=1,
+ GetWidth=function() return width end,GetHeight=function() return 550 end,
+ IsShown=function(self) return self.visible end}
+a.outside,a.db=panel,{queue={}}
+local function play(id,key)
+ begin(id)
+ now=now+6
+ a.testEvent(key)
+ a.checkThat()
+ assert(not a.checkError)
+ score(id,"pass")
+end
+begin("zoneopen")
+a.checkThat()
+assert(score("zoneopen","unverified"))
+play("zoneopen","mapPress")
+panel.zoom=2
+play("zonezoom","wheelZoom")
+play("zonepan","panZone")
+panel.zoom=1
+play("zonefit","resetZone")
+width=760
+play("zonesize","resizeZone")
+panel.full=true
+play("zonefull","expandZone")
+panel.full=false
+play("zonerestore","restoreZone")
+panel.visible=false
+play("zoneclose","mapPress")
+local export=assert(ns.Codec.Decode(assert(ns.Codec.Encode(ns.Run.Export(active)))))
+assert(export.steps.zonerestore.attempts[1].captures.zonerestore_viewport:find("760x550"))
+assert(export.steps.zoneopen.attempts[2].captures.zoneopen_load:find("fps=90"))
+save("Quick",quickData)
+print("Verified eight quick steps, missing key evidence and exported viewport and load")

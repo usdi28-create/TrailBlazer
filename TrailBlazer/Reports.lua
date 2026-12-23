@@ -40,6 +40,28 @@ function a.benchmark(arg)
  a.testEvent("landmark",result)
  return result.." • route reference only"
 end
+-- Separate the outdoor snapshot so neither table reaches CheckThat’s key limit.
+local function outdoor()
+ local f=a.outside
+ local shown=f:IsShown()
+ local db=a.db
+ local loaded=(C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+ local d={open=shown and 1 or 0,full=shown and f.full and 1 or 0,
+  zoomPct=shown and math.floor(100*(f.zoom or 1)+.5) or 0,
+  tiles=shown and f.tileCount or 0,pins=shown and f.count or 0,
+  search=0,targets=0,returns=0,goal=0,queued=#db.queue,
+  quests=db.hideQuestNPC and 0 or 1,key=db.mapKey==false and 0 or 1,
+  questie=a.read(loaded,"Questie") and 1 or 0,eui=a.read(loaded,"EllesmereUI") and 1 or 0,
+  width=shown and math.floor(f:GetWidth()) or 0,height=shown and math.floor(f:GetHeight()) or 0}
+ for i=1,d.pins do
+  local kind=f.pins[i].data.kind
+  if kind=="Search" then d.search=d.search+1
+  elseif kind=="Objective" then d.targets=d.targets+1
+  elseif kind=="Turn-in" then d.returns=d.returns+1
+  elseif kind=="Destination" then d.goal=1 end
+ end
+ return d
+end
 local function publish()
  local run,ct=active()
  a.testing=run and true or false
@@ -86,7 +108,15 @@ local function publish()
   fps=fps,gaps=gaps,errors=a.reported and 1 or 0}
  for _ in pairs(a.kills) do data.bosses=data.bosses+1 end
  if ct.Snapshot and ct.Snapshot("TrailBlazer","nav",data)==false then a.checkError=true end
+ local out=id==0 and a.outside and outdoor()
+ if a.outside and ct.Snapshot and ct.Snapshot("TrailBlazer","outdoor",out or {})==false then a.checkError=true end
  if not lastReport or t-lastReport>=5 then
+  if out then
+   send(ct,"viewport",("a18 %dx%d zoom=%d full=%d tiles=%d pins=%d key=%d"):format(
+    out.width,out.height,out.zoomPct,out.full,out.tiles,out.pins,out.key))
+   send(ct,"markers",("search=%d targets=%d turns=%d goal=%d Questie=%d EUI=%d"):format(
+    out.search,out.targets,out.returns,out.goal,out.questie,out.eui))
+  end
   lastReport=t
   -- Use the client's cached value only. Never force a global memory scan.
   local kb=a.read(GetAddOnMemoryUsage or (C_AddOns and C_AddOns.GetAddOnMemoryUsage),"TrailBlazer")

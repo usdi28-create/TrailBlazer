@@ -159,6 +159,7 @@ local function makePin()
  b:SetScript("OnClick",function(self)
   local p=self.data
   if p.id and not InCombatLockdown() and not IsInInstance() and map==a.read(C_Map.GetBestMapForUnit,"player") then
+   a.testEvent("clickNPC")
    a.pinWaypoint(map,p.x*100,p.y*100,a.npcData[p.id][1])
    a.tick()
   end
@@ -240,13 +241,17 @@ board:SetScript("OnMouseWheel",function(_,delta)
  local z=math.max(1,math.min(8,zoom*1.25^delta))
  cx=cx+(x-board:GetWidth()/2)/w*(1-zoom/z)
  cy=cy+(y-board:GetHeight()/2)/h*(1-zoom/z)
+ if zoom~=z then a.testEvent("wheelZoom") end
  zoom=z
  draw()
 end)
-local dx,dy
+local dx,dy,startX,startY
 board:RegisterForDrag("LeftButton")
-board:SetScript("OnDragStart",function() dx,dy=cursor() end)
-board:SetScript("OnDragStop",function() dx=nil end)
+board:SetScript("OnDragStart",function() dx,dy=cursor() startX,startY=cx,cy end)
+board:SetScript("OnDragStop",function()
+ if dx and (math.abs(cx-startX)+math.abs(cy-startY)>.001) then a.testEvent("panZone") end
+ dx=nil
+end)
 f:RegisterForDrag("LeftButton")
 f:SetScript("OnDragStart",function() if not f.full then f:StartMoving() end end)
 f:SetScript("OnDragStop",function() f:StopMovingOrSizing() end)
@@ -255,11 +260,13 @@ grip:SetSize(24,24)
 grip:SetPoint("BOTTOMRIGHT")
 grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 grip:SetScript("OnMouseDown",function(_,key)
- if key=="LeftButton" then f:StartSizing("BOTTOMRIGHT") end
+ if key=="LeftButton" then f.oldW,f.oldH=f:GetWidth(),f:GetHeight() f:StartSizing("BOTTOMRIGHT") end
 end)
 grip:SetScript("OnMouseUp",function()
  f:StopMovingOrSizing()
  a.db.worldW,a.db.worldH=f:GetWidth(),f:GetHeight()
+ if f.oldW and (f.oldW~=a.db.worldW or f.oldH~=a.db.worldH) then a.testEvent("resizeZone") end
+ f.oldW=nil
 end)
 f.grip=grip
 board:SetScript("OnSizeChanged",draw)
@@ -282,14 +289,16 @@ f.expand=button(-40,108,"Fullscreen",function(self)
   f:SetAllPoints(UIParent)
   self.caption:SetText("Exit fullscreen")
  end
+ a.testEvent(f.full and "expandZone" or "restoreZone")
  grip:SetShown(not f.full)
  draw()
 end)
 button(-5,30,"X",function() f:Hide() end)
-button(-153,46,"Reset",function() zoom,cx,cy=1,.5,.5 draw() end)
-button(-204,55,"Clear",function() a.searchNPC=nil collect() draw() end)
+button(-153,46,"Reset",function() a.testEvent("resetZone") zoom,cx,cy=1,.5,.5 draw() end)
+button(-204,55,"Clear",function() a.testEvent("clearSearch") a.searchNPC=nil collect() draw() end)
 local questButton=button(-264,62,"Quests",function(self)
  a.db.hideQuestNPC=not a.db.hideQuestNPC
+ a.testEvent(a.db.hideQuestNPC and "questsOff" or "questsOn")
  self.caption:SetText(a.db.hideQuestNPC and "Q off" or "Quests")
  collect()
  draw()
@@ -317,6 +326,7 @@ f:SetScript("OnUpdate",function(_,dt)
  if id and (id~=map or f.reload) then
   local l,files=art(id)
   if not l then f:Hide() return end
+  if id~=map then a.testEvent("zoneChange") end
   load(id,l,files)
   f.reload,dirty=false,true
  end

@@ -687,6 +687,7 @@ assert(not a.compact)
 zone(389)
 local snapshots,reports=0,0
 CheckThat={ActiveRun=noop,Snapshot=function(name,key,data)
+ if key=="outdoor" then assert(not next(data)) return end
  assert(name=="TrailBlazer" and key=="nav" and data.instance==389 and data.locator==0)
  snapshots=snapshots+1
 end,Report=function() reports=reports+1 end}
@@ -963,6 +964,10 @@ end
 
 -- Exercise the zone viewport, with actual snapshot data and synthetic art.
 do
+ local events,view={},nil
+ CheckThat={ActiveRun=function() return "Outdoor" end,
+  Snapshot=function(_,key,v) if key=="outdoor" then view=v end end,
+  Report=function(_,key,v) events[key]=v end}
  local panel=a.outside
  local board=panel.board
  local zoneID,complete=1456,false
@@ -980,6 +985,8 @@ do
  cmd("stop")
  cmd("find Tal")
  assert(panel.visible and panel.tileCount==13 and not a.win.visible)
+ a.checkThat()
+ assert(view and view.open==1 and view.search>0 and events.searchNPC and events.viewport)
  local p=panel.pins[1]
  assert(p.data.id==2995 and p.data.kind=="Search")
  local function capture(_,_,_,_,x,y) p.x,p.y=x,y end
@@ -994,6 +1001,8 @@ do
  board.scripts.OnDragStop()
  assert(math.abs(p.x-102.5)<.01)
  panel.expand.scripts.OnClick(panel.expand)
+ a.checkThat()
+ assert(events.wheelZoom and events.panZone and events.expandZone and view.zoomPct==125 and view.full==1)
  assert(panel.full and not panel.grip.visible and panel.expand.caption.text=="Exit fullscreen")
  panel.expand.scripts.OnClick(panel.expand)
  assert(not panel.full and panel.grip.visible and panel.zoom==1.25)
@@ -1001,6 +1010,8 @@ do
  assert(a.db.queue[1].name=="Tal" and a.db.queue[1].map==1456)
  panel.scripts.OnUpdate(panel,.2)
  assert(panel.pins[1].data.kind=="Destination")
+ a.checkThat()
+ assert(events.restoreZone and events.clickNPC and view.goal==1 and view.queued==1)
  cmd("stop")
  a.searchNPC=nil
  zoneID=1429
@@ -1009,11 +1020,18 @@ do
  C_QuestLog.IsComplete=function() return complete end
  panel.scripts.OnUpdate(panel,.2)
  assert(panel.count>0 and panel.pins[1].data.id==6 and panel.pins[1].data.kind=="Objective")
+ a.checkThat()
+ assert(view.targets>0 and view.returns==0)
  complete=true
  panel.scripts.OnEvent(panel,"QUEST_LOG_UPDATE")
  panel.scripts.OnUpdate(panel,.2)
  assert(panel.count==1 and panel.pins[1].data.id==197 and panel.pins[1].data.kind=="Turn-in")
+ a.checkThat()
+ assert(view.returns==1 and view.targets==0)
  cmd("")
+ a.checkThat()
+ assert(view.open==0 and view.pins==0 and not a.checkError)
+ CheckThat=nil
  assert(not panel.visible)
  C_Map.GetMapArtLayerTextures=function() return {1} end
  cmd("map")

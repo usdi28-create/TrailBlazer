@@ -73,6 +73,7 @@ function a.npcCommand(cmd,q,say,waypoint)
   local pages=math.ceil(#matches/8)
   if page<1 or page>pages then say("Choose a page from 1 to "..pages) return end
   say(#matches.." matches • page "..page.."/"..pages.." • "..a.alias.." npc ID to navigate")
+  a.testEvent("searchNPC")
   a.searchNPC={}
   for i=(page-1)*8+1,math.min(page*8,#matches) do
    local key=matches[i]

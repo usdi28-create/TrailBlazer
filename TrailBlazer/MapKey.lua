@@ -26,6 +26,7 @@ function a.syncMapKey()
    SetOverrideBindingClick(button,false,key,name,"LeftButton")
   end
  end
+ if installed and signature~=installed then a.testEvent("bindingChanged") end
  installed=signature
  busy=false
 end
@@ -41,6 +42,7 @@ local function native()
 end
 
 button:SetScript("OnClick",function()
+ a.testEvent("mapPress")
  if not a.db or a.db.mapKey==false or (WorldMapFrame and WorldMapFrame:IsShown()) then
   native()
  elseif a.outside:IsShown() then
