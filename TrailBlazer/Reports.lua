@@ -50,7 +50,7 @@ local function outdoor()
   zoomPct=shown and math.floor(100*(f.zoom or 1)+.5) or 0,
   tiles=shown and ((f.surfaceCount or 0)>0 and f.surfaceCount or f.tileCount) or 0,pins=shown and f.count or 0,
   search=0,targets=0,returns=0,goal=0,queued=#db.queue,
-  quests=db.hideQuestNPC and 0 or 1,key=db.mapKey==false and 0 or 1,
+  quests=db.filters and db.filters.Objective and 0 or 1,key=db.mapKey==false and 0 or 1,
   questie=a.read(loaded,"Questie") and 1 or 0,eui=a.read(loaded,"EllesmereUI") and 1 or 0,
   width=shown and math.floor(f:GetWidth()) or 0,height=shown and math.floor(f:GetHeight()) or 0}
  for i=1,d.pins do
@@ -113,7 +113,7 @@ local function publish()
  if a.outside and ct.Snapshot and ct.Snapshot("TrailBlazer","outdoor",out or {})==false then a.checkError=true end
  if not lastReport or t-lastReport>=5 then
   if out then
-   send(ct,"viewport",("a19 %dx%d zoom=%d full=%d tiles=%d pins=%d key=%d terrain=%d"):format(
+   send(ct,"viewport",("a20 %dx%d zoom=%d full=%d tiles=%d pins=%d key=%d terrain=%d"):format(
     out.width,out.height,out.zoomPct,out.full,out.tiles,out.pins,out.key,out.terrain))
    send(ct,"markers",("search=%d targets=%d turns=%d goal=%d Questie=%d EUI=%d"):format(
     out.search,out.targets,out.returns,out.goal,out.questie,out.eui))

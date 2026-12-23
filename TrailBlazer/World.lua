@@ -9,7 +9,7 @@ f:SetClampedToScreen(true)
 f:SetMovable(true)
 f:EnableMouse(true)
 f:SetResizable(true)
-if f.SetResizeBounds then f:SetResizeBounds(510,330) end
+if f.SetResizeBounds then f:SetResizeBounds(620,410) end
 local function fill(p,color,layer)
  local t=p:CreateTexture(nil,layer or "BACKGROUND")
  t:SetAllPoints()
@@ -25,8 +25,13 @@ local function trim(parent,point)
  a.paint(line,{.67,.48,.24})
 end
 trim(f,"TOP") trim(f,"BOTTOM")
+local function font(t,size)
+ local face=t:GetFont()
+ if face then t:SetFont(face,size,"") end
+end
 local function text(p,color)
  local t=p:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+ font(t,12)
  t:SetTextColor(unpack(color))
  t:SetJustifyH("LEFT")
  return t
@@ -39,19 +44,39 @@ local function button(x,w,s,fn)
  trim(b,"BOTTOM")
  b.caption=text(b,c.sand)
  b.caption:SetPoint("CENTER")
+ b.caption:SetWidth(w-6)
+ b.caption:SetJustifyH("CENTER")
+ b.caption:SetWordWrap(false)
+ b.bg=bg
+ b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight","ADD")
  b.caption:SetText(s)
  b:SetScript("OnEnter",function() a.paint(bg,c.teal) end)
- b:SetScript("OnLeave",function() a.paint(bg,c.cedar) end)
+ b:SetScript("OnLeave",function() a.paint(bg,b.active and {.31,.22,.09} or c.cedar) end)
  b:SetScript("OnClick",fn)
  return b
 end
+local divider=f:CreateTexture(nil,"BORDER")
+divider:SetPoint("TOPLEFT",8,-37)
+divider:SetPoint("TOPRIGHT",-8,-37)
+divider:SetHeight(1)
+a.paint(divider,{.27,.26,.18})
 local title=text(f,c.turquoise)
+font(title,14)
 local brand=f:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
-brand:SetPoint("TOPLEFT",13,-10)
+local crest=f:CreateTexture(nil,"ARTWORK")
+crest:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+crest:SetTexCoord(.08,.92,.08,.92)
+crest:SetSize(24,24)
+crest:SetPoint("TOPLEFT",11,-8)
+brand:SetPoint("TOPLEFT",42,-10)
+font(brand,20)
+brand:SetWidth(134)
+brand:SetJustifyH("LEFT")
 brand:SetText("TrailBlazer")
 brand:SetTextColor(1,.79,.39)
 title:SetPoint("TOPLEFT",13,-48)
-title:SetPoint("TOPRIGHT",f,"TOPRIGHT",-353,-48)
+title:SetPoint("TOPRIGHT",f,"TOPRIGHT",-415,-48)
+title:SetWordWrap(false)
 title:SetHeight(16)
 local footer=text(f,c.sand)
 footer:SetPoint("BOTTOMLEFT",10,8)
@@ -62,7 +87,7 @@ board:SetPoint("BOTTOMRIGHT",-7,35)
 board:SetClipsChildren(true)
 board:EnableMouse(true)
 board:EnableMouseWheel(true)
-fill(board,{.05,.07,.075})
+fill(board,{.035,.125,.16})
 local tiles,pins,items={},{},{}
 local map,layer,zoom,cx,cy=nil,nil,1,.5,.5
 local w,h,ox,oy=1,1,0,0
@@ -130,18 +155,38 @@ local icons={Loot="INV_Misc_Bag_09",Flight="Ability_Mount_Wyvern_01",Inn="INV_Mi
  Auction="INV_Misc_Coin_01",Stable="Ability_Hunter_BeastCall",Repair="Trade_BlackSmithing",
  Trainer="INV_Misc_Book_09",Vendor="INV_Misc_Bag_07",Destination="INV_Misc_Map_01",
  Objective="Ability_Hunter_SniperShot",Search="INV_Misc_Spyglass_03"}
+local function wide()
+ return not a.db.paperZone and a.zoneRects[map]~=nil
+end
+local function project(id,x,y)
+ return a.projectCity(map,id,x,y,wide())
+end
+local function hidden(kind)
+ return a.db.filters and a.db.filters[kind]
+end
+local function badge(icon,kind)
+ if kind=="Available" or kind=="Turn-in" then
+  icon:SetTexture(kind=="Available" and "Interface\\GossipFrame\\AvailableQuestIcon" or "Interface\\GossipFrame\\ActiveQuestIcon")
+  icon:SetTexCoord(0,1,0,1)
+ else
+  icon:SetTexture("Interface\\Icons\\"..icons[kind])
+  icon:SetTexCoord(.08,.92,.08,.92)
+ end
+end
 local function collect()
  items={}
  f.quests={}
  local seen={}
  local function include(key,kind,quest)
+  if hidden(kind) then return end
   local row=a.npcData[key]
   if not row then return end
   for m,x,y in row[4]:gmatch("(%d+),([%d.]+),([%d.]+),%d+") do
-   local u,v=a.projectCity(map,tonumber(m),x/100,y/100)
-   if u then
-    local entry={id=key,x=u,y=v,kind=kind,quest=quest and quest.title}
-    if quest and not quest.first then quest.first=entry end
+   local u,v=project(tonumber(m),x/100,y/100)
+   local spawn=key..":"..m..":"..x..":"..y
+   if u and not a.db.hiddenSpawns[spawn] then
+    local entry={spawn=spawn,id=key,map=tonumber(m),u=x/100,v=y/100,x=u,y=v,kind=kind,quest=quest and quest.title}
+    if quest and (not quest.first or (quest.first.map~=map and entry.map==map)) then quest.first=entry end
     if not seen[key] then items[#items+1]=entry end
    end
   end
@@ -151,30 +196,30 @@ local function collect()
  local q=C_QuestLog or {}
  local count=a.read(q.GetNumQuestLogEntries or GetNumQuestLogEntries)
  for i=1,a.number(count) and count or 0 do
-  local id,done,name
+  local id,done,name,level
   local info=a.read(q.GetInfo,i)
-  if info and not info.isHeader then id,name=info.questID,info.title
+  if info and not info.isHeader then id,name,level=info.questID,info.title,info.level
   elseif GetQuestLogTitle then
-   local ok,label,_,_,header,_,complete,_,key=pcall(GetQuestLogTitle,i)
-   if ok and not header then id,done,name=key,complete==1 or complete==true,label end
+   local ok,label,lvl,_,header,_,complete,_,key=pcall(GetQuestLogTitle,i)
+   if ok and not header then id,done,name,level=key,complete==1 or complete==true,label,lvl end
   end
   if a.number(id) and id>0 then
    local ready=a.read(q.IsComplete,id)
    if ready~=nil then done=ready==true or ready==1 end
-   local quest={title=name or ("Quest "..id),done=done,details={}}
+   local quest={title=(a.number(level) and level>0 and ("["..level.."] ") or "")..(name or ""),id=id,done=done,details={}}
    f.quests[#f.quests+1]=quest
    for _,obj in ipairs(a.read(q.GetQuestObjectives,id) or {}) do
-    if obj.text and not obj.finished then table.insert(quest.details,obj.text) end
+    if obj.text then table.insert(quest.details,(obj.finished and "|cff7ac9ad" or "")..obj.text..(obj.finished and "|r" or "")) end
    end
    local link=a.questNPC[id]
-   if link and not a.db.hideQuestNPC then
+   if link then
     for _,key in ipairs(link[done and 2 or 1]) do include(key,done and "Turn-in" or "Objective",quest) end
     if not done then for _,key in ipairs(link[3] or {}) do include(key,"Loot",quest) end end
    end
   end
  end
  -- Questie's optional availability cache is read only. Never infer eligibility from a static quest list.
- if not a.db.hideQuestNPC and QuestieLoader and QuestieLoader.ImportModule then
+ if not hidden("Available") and QuestieLoader and QuestieLoader.ImportModule then
   local api=a.read(QuestieLoader.ImportModule,QuestieLoader,"AvailableQuests")
   local byNPC=api and api.__availableQuestsByNpc
   if type(byNPC)=="table" then
@@ -183,8 +228,15 @@ local function collect()
    end
   end
  end
- if not a.db.hideServices then
-  for _,zone in ipairs({map,a.childCity[map]}) do
+ do
+  local zones={map}
+  if a.childCity[map] then zones[2]=a.childCity[map] end
+  if wide() then
+   for z in pairs(a.services) do
+    if z~=map and z~=zones[2] and a.zoneRects[z] then zones[#zones+1]=z end
+   end
+  end
+  for _,zone in ipairs(zones) do
    local keys={}
    for id in pairs(a.services[zone] or {}) do keys[#keys+1]=id end
    table.sort(keys)
@@ -212,6 +264,11 @@ local function collect()
  end
  if f.refreshList then f.refreshList(items) end
 end
+local function zoneName(id)
+ local info=a.read(C_Map.GetMapInfo,id)
+ return info and info.name or ("Map "..id)
+end
+local draw
 local function makePin()
  local b=CreateFrame("Button",nil,board)
  b:SetSize(19,19)
@@ -221,20 +278,31 @@ local function makePin()
  b:SetScript("OnEnter",function(self)
   local p=self.data
   GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+  GameTooltip:AddLine(zoneName(p.map),.4,.88,.8)
   GameTooltip:AddLine(p.name,1,.8,.4)
-  GameTooltip:AddLine(("%s  %.2f, %.2f"):format(p.kind,p.x*100,p.y*100))
+  GameTooltip:AddLine(("%s  %.2f, %.2f"):format(p.kind,p.u*100,p.v*100))
   if p.quest then GameTooltip:AddLine(p.quest,.4,1,.8) end
-  if p.id then GameTooltip:AddLine("Click to navigate to this spawn") end
+  if p.id then GameTooltip:AddLine("Click to navigate  •  Right-click to hide") end
   GameTooltip:Show()
  end)
  local function leave(self) if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end end
  b:SetScript("OnLeave",leave)
  b:SetScript("OnHide",leave)
- b:SetScript("OnClick",function(self)
+ b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+ b:SetScript("OnClick",function(self,mouse)
   local p=self.data
+  if mouse=="RightButton" then
+   if p.spawn then
+    a.db.hiddenSpawns[p.spawn]=true
+    a.testEvent("hideSpawn")
+    leave(self)
+    collect() draw()
+   end
+   return
+  end
   if p.id and not InCombatLockdown() and not IsInInstance() and map==a.read(C_Map.GetBestMapForUnit,"player") then
    a.testEvent("clickNPC")
-   a.pinWaypoint(map,p.x*100,p.y*100,a.npcData[p.id][1])
+   a.pinWaypoint(p.map,p.u*100,p.v*100,a.npcData[p.id][1])
    a.tick()
   end
  end)
@@ -265,29 +333,84 @@ local function updatePlayer()
  player:Hide()
 end
 local follow
-local function draw()
+local captions={}
+for _,pair in ipairs({{1412,"KALIMDOR"},{1429,"EASTERN KINGDOMS"},{2521,"ZEPHRAS ISLE"}}) do
+ local t=text(board,c.sand)
+ t:SetText(pair[2])
+ t:SetShadowOffset(1,-2)
+ font(t,13)
+ captions[pair[1]]=t
+end
+local coordinates=text(f,c.sand)
+coordinates:SetPoint("BOTTOMLEFT",f,"BOTTOMLEFT",190,11)
+coordinates:SetHeight(17)
+coordinates:SetWordWrap(false)
+local function zoneCoords(id,x,y)
+ local u,v=a.projectCity(id,map,x,y,true)
+ if u and u>=0 and u<=1 and v>=0 and v<=1 then return u,v end
+end
+local function fitWorld()
+ if not wide() then return 1 end
+ local l,t,r,d=a.worldBounds(map)
+ local bw,bh=board:GetWidth(),board:GetHeight()
+ local sx,sy=layer.layerWidth,layer.layerHeight
+ return math.min(bw/((r-l)*sx),bh/((d-t)*sy))/math.min(bw/sx,bh/sy)
+end
+draw=function()
  if not layer then return end
  local bw,bh=board:GetWidth(),board:GetHeight()
  if bw<=0 or bh<=0 then return end
+ zoom=math.max(zoom,fitWorld())
  local scale=math.min(bw/layer.layerWidth,bh/layer.layerHeight)*zoom
  w,h=layer.layerWidth*scale,layer.layerHeight*scale
- local function bound(v,r) return r>=.5 and .5 or math.max(r,math.min(1-r,v)) end
- cx,cy=bound(cx,bw/(2*w)),bound(cy,bh/(2*h))
+ local l,t,r,d=0,0,1,1
+ if wide() then l,t,r,d=a.worldBounds(map) end
+ local function bound(v,extent,lo,hi)
+  if extent*2>=hi-lo then return (lo+hi)/2 end
+  return math.max(lo+extent,math.min(hi-extent,v))
+ end
+ cx,cy=bound(cx,bw/(2*w),l,r),bound(cy,bh/(2*h),t,d)
+ f.cx,f.cy=cx,cy
+ local center=wide() and a.zoneAt(map,cx,cy) or map
+ if f.centerMap~=center then
+  f.centerMap=center
+  if f.tab=="Local" then f.refreshList(items) end
+ end
+ if wide() and zoom<=fitWorld()*1.4 then title:SetText("World")
+ elseif wide() and not a.zoneAt(map,cx,cy) then title:SetText("Open sea")
+ else title:SetText(zoneName(center)) end
  ox,oy=bw/2-cx*w,bh/2-cy*h
  f.surfaceCount=a.surface(board,not a.db.paperZone and map or 0,ox,oy,w,h)
- if f.view then f.view.caption:SetText(f.surfaceCount>0 and "Terrain" or "Paper") end
+ if f.view then f.view.caption:SetText(wide() and "Terrain" or "Paper") end
  for i=1,f.tileCount do
   local t=tiles[i]
-  t:SetShown(f.surfaceCount==0)
-  t:ClearAllPoints()
-  t:SetPoint("TOPLEFT",board,"TOPLEFT",ox+t.u*w,-oy-t.v*h)
-  t:SetSize(t.w*w,t.h*h)
+  t:SetShown(not wide() or (f.surfaceCount==0 and cx>=0 and cx<=1 and cy>=0 and cy<=1))
+  if t:IsShown() then
+   t:ClearAllPoints()
+   t:SetPoint("TOPLEFT",board,"TOPLEFT",ox+t.u*w,-oy-t.v*h)
+   t:SetSize(t.w*w,t.h*h)
+  end
+ end
+ for id,t in pairs(captions) do
+  if wide() and zoom<=fitWorld()*2 then
+   local u,v=project(id,.5,.5)
+   local x=ox+u*w
+   local y=oy+v*h
+   if id~=2521 then
+    local _,north=project(id==1412 and 1438 or 1420,.5,0)
+    y=oy+north*h-12
+   else y=y-34 end
+   t:ClearAllPoints()
+   t:SetPoint("CENTER",board,"TOPLEFT",x,-y)
+   t:Show()
+  else t:Hide() end
  end
  local cells,n={},0
  local function pin(p)
   local x,y=ox+p.x*w,oy+p.y*h
   if x<0 or x>bw or y<0 or y>bh then return end
-  local cell=math.floor(x/18)*10000+math.floor(y/18)
+  local gap=wide() and zoom<.5 and 33 or 20
+  local cell=math.floor(x/gap)*10000+math.floor(y/gap)
   if cells[cell] then return end
   cells[cell]=true
   n=n+1
@@ -297,20 +420,18 @@ local function draw()
    local row=a.npcData[p.id]
    p.name=row[1]..(row[2]~="" and " • "..row[2] or "")..(row[3] and " • patrol" or "")
   end
-  if p.kind=="Available" or p.kind=="Turn-in" then
-   b.icon:SetTexture(p.kind=="Available" and "Interface\\GossipFrame\\AvailableQuestIcon" or "Interface\\GossipFrame\\ActiveQuestIcon")
-  else b.icon:SetTexture("Interface\\Icons\\"..icons[p.kind]) end
+  badge(b.icon,p.kind)
   place(b,p.x,p.y)
  end
  local goal=a.db.queue[1]
- if goal then
-  local x,y=a.projectCity(map,goal.map,goal.x,goal.y)
-  if x then pin({x=x,y=y,name=goal.name,kind="Destination"}) end
+ if goal and not hidden("Destination") then
+  local x,y=project(goal.map,goal.x,goal.y)
+  if x then pin({map=goal.map,u=goal.x,v=goal.y,x=x,y=y,name=goal.name,kind="Destination"}) end
  end
  for _,p in ipairs(items) do if n>=140 then break end pin(p) end
  for i=n+1,#pins do pins[i]:Hide() end
  f.pins,f.count,f.zoom=pins,n,zoom
- footer:SetText(("%d%%   •   %d pins   •   %s"):format(zoom*100,n,f.surfaceCount>0 and "Terrain" or "Paper"))
+ footer:SetText(("%d%%   •   %d pins   •   %s"):format(zoom*100,n,wide() and "Terrain" or "Paper"))
  updatePlayer()
 end
 local function cursor()
@@ -318,9 +439,29 @@ local function cursor()
  local scale=board:GetEffectiveScale()
  return x/scale-board:GetLeft(),board:GetTop()-y/scale
 end
+local function readout()
+ local width=f:GetWidth()-385
+ if width<200 then coordinates:Hide() return end
+ coordinates:SetWidth(width)
+ local p=a.read(C_Map.GetPlayerMapPosition,map,"player")
+ local label=""
+ if p and not (issecretvalue and issecretvalue(p)) then
+  local x,y=a.read(p.GetXY,p)
+  if a.number(x) and a.number(y) then label=("You  %.1f, %.1f"):format(x*100,y*100) end
+ end
+ if board:IsMouseOver() then
+  local x,y=cursor()
+  x,y=(x-ox)/w,(y-oy)/h
+  local id=wide() and a.zoneAt(map,x,y) or map
+  local u,v=zoneCoords(id,x,y)
+  if u then label=label..("    |cff67dfcb%s|r  %.1f, %.1f"):format(zoneName(id),u*100,v*100) end
+ end
+ coordinates:SetText(label)
+ coordinates:Show()
+end
 board:SetScript("OnMouseWheel",function(_,delta)
  local x,y=cursor()
- local z=math.max(1,math.min(16,zoom*1.25^delta))
+ local z=math.max(fitWorld(),math.min(64,zoom*1.25^delta))
  cx=cx+(x-board:GetWidth()/2)/w*(1-zoom/z)
  cy=cy+(y-board:GetHeight()/2)/h*(1-zoom/z)
  if zoom~=z then a.testEvent("wheelZoom") end
@@ -331,6 +472,14 @@ local dx,dy,startX,startY
 board:RegisterForDrag("LeftButton")
 board:SetScript("OnDragStart",function() dx,dy=cursor() startX,startY=cx,cy end)
 board:SetScript("OnDragStop",function()
+ if dx then
+  local x,y=cursor()
+  if x~=dx or y~=dy then
+   cx,cy=cx+(dx-x)/w,cy+(dy-y)/h
+   f.follow=false follow.caption:SetText("Follow")
+   draw()
+  end
+ end
  if dx and (math.abs(cx-startX)+math.abs(cy-startY)>.001) then a.testEvent("panZone") end
  dx=nil
 end)
@@ -376,15 +525,8 @@ f.expand=button(-40,108,"Fullscreen",function(self)
  draw()
 end)
 button(-5,30,"X",function() f:Hide() end)
-button(-153,46,"Reset",function() f.follow=false follow.caption:SetText("Follow") a.testEvent("resetZone") zoom,cx,cy=1,.5,.5 draw() end)
-button(-204,55,"Clear",function() a.testEvent("clearSearch") a.searchNPC=nil collect() draw() end)
-local questButton=button(-264,62,"Quests",function(self)
- a.db.hideQuestNPC=not a.db.hideQuestNPC
- a.testEvent(a.db.hideQuestNPC and "questsOff" or "questsOn")
- self.caption:SetText(a.db.hideQuestNPC and "Q off" or "Quests")
- collect()
- draw()
-end)
+button(-154,61,"Reset",function() f.follow=false follow.caption:SetText("Follow") a.testEvent("resetZone") zoom,cx,cy=1,.5,.5 draw() end)
+button(-220,62,"Clear",function() a.testEvent("clearSearch") a.searchNPC=nil collect() draw() end)
 local function tool(x,width,label,fn)
  local b=button(x,width,label,fn)
  b:ClearAllPoints()
@@ -400,28 +542,99 @@ end
 f.view=tool(-7,76,"Terrain",function()
  if layer.terrainOnly then return end
  a.db.paperZone=not a.db.paperZone
- draw()
+ collect() draw()
 end)
 follow=tool(-88,74,"Follow",function(self)
  f.follow=not f.follow
  self.caption:SetText(f.follow and "Following" or "Follow")
  if f.follow then zoom=math.max(zoom,3) centerPlayer() draw() end
 end)
-tool(-167,86,"My position",function() zoom=math.max(zoom,3) centerPlayer() draw() end)
-local service=tool(-258,90,"Services",function(self)
- a.db.hideServices=not a.db.hideServices
- self.caption:SetText(a.db.hideServices and "Services off" or "Services")
+tool(-167,93,"My position",function() zoom=math.max(zoom,3) centerPlayer() draw() end)
+f.world=tool(-265,64,"World",function()
+ if not a.zoneRects[map] then return end
+ f.follow=false follow.caption:SetText("Follow")
+ a.testEvent("worldView")
+ a.db.paperZone=false
+ local l,t,r,d=a.worldBounds(map)
+ zoom,cx,cy=fitWorld(),(l+r)/2,(t+d)/2
  collect() draw()
+end)
+local menu=CreateFrame("Frame",nil,f)
+menu:SetFrameLevel((f:GetFrameLevel() or 1)+30)
+menu:SetPoint("TOPRIGHT",f,"TOPRIGHT",-12,-75)
+menu:SetSize(356,311)
+menu:EnableMouse(true)
+fill(menu,{.055,.076,.089})
+trim(menu,"TOP") trim(menu,"BOTTOM")
+menu:Hide()
+f.filters=menu
+local header=text(menu,c.sand)
+header:SetPoint("TOPLEFT",13,-13)
+header:SetText("Map markers")
+local specs={{"Available","Quest starts"},{"Turn-in","Turn-ins"},{"Objective","Objectives"},{"Loot","Item drops"},
+ {"Flight","Flight masters"},{"Inn","Inns"},{"Bank","Banks"},{"Auction","Auction houses"},
+ {"Vendor","Vendors"},{"Repair","Repairs"},{"Trainer","Trainers"},{"Stable","Stables"},
+ {"Search","Search results"},{"Destination","Destination"}}
+local choices={}
+local function repaint()
+ for _,pair in ipairs(specs) do
+  local b=choices[pair[1]]
+  local on=not hidden(pair[1])
+  b.active=on
+  a.paint(b.bg,on and {.07,.24,.23} or c.cedar)
+  b.caption:SetText((on and "|cff63e6bc+|r  " or "|cffbbbbbb- |r  ")..pair[2])
+ end
+end
+local function option(x,y,width,label,fn)
+ local b=button(0,width,label,fn)
+ b:SetParent(menu)
+ b:ClearAllPoints()
+ b:SetPoint("TOPLEFT",menu,"TOPLEFT",x,-y)
+ return b
+end
+for i,pair in ipairs(specs) do
+ local key=pair[1]
+ choices[key]=option(10+(i-1)%2*171,37+math.floor((i-1)/2)*33,165,"",function()
+  a.db.filters[key]=not hidden(key)
+  a.testEvent("filter"..key,hidden(key) and 0 or 1)
+  repaint() collect() draw()
+ end)
+ local b=choices[key]
+ local icon=b:CreateTexture(nil,"ARTWORK")
+ icon:SetSize(18,18) icon:SetPoint("LEFT",7,0)
+ badge(icon,key)
+ b.caption:ClearAllPoints()
+ b.caption:SetPoint("LEFT",31,0)
+ b.caption:SetWidth(129)
+ b.caption:SetJustifyH("LEFT")
+end
+menu.choices=choices
+local restore=option(200,4,146,"Restore hidden",function()
+ a.db.hiddenSpawns={}
+ a.testEvent("restoreSpawns")
+ collect() draw()
+end)
+menu.restore=restore
+local function all(off)
+ if not off then a.db.hiddenSpawns={} end
+ for _,pair in ipairs(specs) do a.db.filters[pair[1]]=off end
+ repaint() collect() draw()
+end
+option(10,273,103,"Show all",function() all(false) end)
+option(119,273,103,"Hide all",function() all(true) end)
+option(228,273,117,"Done",function() menu:Hide() end)
+f.filterButton=tool(-334,75,"Filters",function()
+ if menu:IsShown() then menu:Hide() else repaint() menu:Show() end
 end)
 local search=CreateFrame("EditBox",nil,f,"InputBoxTemplate")
 search:SetAutoFocus(false)
-search:SetPoint("TOPLEFT",f,"TOPLEFT",151,-7)
-search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-342,-7)
+search:SetPoint("TOPLEFT",f,"TOPLEFT",186,-7)
+search:SetPoint("TOPRIGHT",f,"TOPRIGHT",-301,-7)
 search:SetHeight(24)
 search:SetMaxLetters(64)
 local hint=text(search,{.65,.72,.73})
 hint:SetPoint("LEFT",5,0)
-hint:SetText("Search NPC or service    /    Enter")
+hint:SetText("Find an NPC or service")
 search:SetScript("OnTextChanged",function(self) hint:SetShown(self:GetText()=="") end)
 search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
 search:SetScript("OnEnterPressed",function(self)
@@ -432,36 +645,92 @@ end)
 local dock=CreateFrame("Frame",nil,f)
 dock:SetPoint("TOPRIGHT",-7,-77)
 dock:SetPoint("BOTTOMRIGHT",-7,35)
-dock:SetWidth(270)
+dock:SetWidth(324)
 fill(dock,{.092,.105,.107})
 trim(dock,"TOP")
 local heading=text(dock,c.sand)
-heading:SetPoint("TOPLEFT",10,-44)
+heading:SetPoint("TOPLEFT",10,-48)
+font(heading,14)
 local rows,entries,offset,tab={},{},0,"Quests"
+local prompts={Search="Enter an NPC or service in the search bar.",Route="Click a marker to navigate or Shift-click an NPC row to add a stop.",Quests="Your quest log is empty.",Local="No local markers. Review Filters."}
+local empty=text(dock,c.sand)
+empty:SetPoint("TOPLEFT",12,-91)
+empty:SetWidth(298)
+local log=button(0,145,"Open quest log",function()
+ if InCombatLockdown() then return end
+ -- Dispatch the client's own quest action. Keep the native panel and its
+ -- hooks under Blizzard's ownership, including when another addon skins it.
+ local owner=WorldMapFrame
+ local open=owner and owner.HandleUserActionOpenQuestLog
+ if not (open or ToggleQuestLog or ToggleWorldMap) then return end
+ f:Hide()
+ local ok
+ if ToggleQuestLog then ok=pcall(ToggleQuestLog) end
+ if not ok and open then ok=pcall(open,owner) end
+ if not ok and ToggleWorldMap then ok=pcall(ToggleWorldMap) end
+ if not ok then f:Show() draw() else a.testEvent("nativeLog") end
+end)
+log:SetParent(dock)
+log:ClearAllPoints()
+log:SetPoint("TOPRIGHT",dock,"TOPRIGHT",-7,-41)
+f.nativeLog=log
+
+local nextStop=button(0,76,"Next",function() if a.db.queue[1] then a.command("next") collect() draw() end end)
+local endTrip=button(0,76,"Stop",function() a.command("stop") collect() draw() end)
+for i,b in ipairs({nextStop,endTrip}) do
+ b:SetParent(dock) b:ClearAllPoints()
+ b:SetPoint("TOPRIGHT",dock,"TOPRIGHT",-7-(i-1)*81,-41)
+end
+local suggestions={}
+for i,name in ipairs({"Banker","Innkeeper","Auctioneer","Trainer","Vendor","Stable Master"}) do
+ local b=button(0,147,name,function() search:SetText(name) a.command("find "..name) end)
+ b:SetParent(dock)
+ b:ClearAllPoints()
+ b:SetPoint("TOPLEFT",dock,"TOPLEFT",10+((i-1)%2)*154,-151-math.floor((i-1)/2)*36)
+ suggestions[i]=b
+end
 local function refresh()
  for _,b in ipairs(rows) do b:Hide() end
  if not dock:IsShown() then return end
- local count=math.max(1,math.floor((dock:GetHeight()-68)/48))
- offset=math.max(0,math.min(offset,#entries-count))
- heading:SetText(tab.."  •  "..#entries..(#entries>count and "    Scroll for more" or ""))
- for i=1,math.min(count,#entries-offset) do
+ local count=#entries
+ offset=math.max(0,math.min(offset,count-1))
+ heading:SetText(tab.."  •  "..count)
+ log:SetShown(tab=="Quests")
+ nextStop:SetShown(tab=="Route" and count>0)
+ endTrip:SetShown(tab=="Route" and count>0)
+ for _,b in ipairs(suggestions) do b:SetShown(count==0 and (tab=="Route" or tab=="Search")) end
+ empty:SetShown(count==0)
+ empty:SetText(prompts[tab])
+ local top=76
+ for i=1,count-offset do
+  local e=entries[i+offset]
+  local rowHeight=math.min(128,math.max(48,30+17*#e.details))
+  if top+rowHeight>dock:GetHeight()-5 then break end
   local b=rows[i]
   if not b then
    b=CreateFrame("Button",nil,dock)
    rows[i]=b
-   b:SetSize(256,46)
-   b:SetPoint("TOPLEFT",7,-62-(i-1)*48)
+   b:SetWidth(310)
+
    fill(b,i%2==1 and {.125,.142,.14} or {.11,.12,.12})
    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+   b.glyph=b:CreateTexture(nil,"ARTWORK")
+   b.glyph:SetSize(24,24)
+   b.glyph:SetPoint("TOPLEFT",8,-11)
    b.nameLine=text(b,c.turquoise)
    b.sub=text(b,c.sand)
    for j,v in ipairs({b.nameLine,b.sub}) do
     v:SetPoint("TOPLEFT",8,-5-(j-1)*19)
-    v:SetSize(238,17)
+    v:SetSize(290,17)
     v:SetWordWrap(false)
    end
    b:SetScript("OnClick",function(self)
     local p=self.entry.first
+    if p and p.id and IsShiftKeyDown and IsShiftKeyDown() and not InCombatLockdown() then
+     a.pinWaypoint(p.map,p.u*100,p.v*100,a.npcData[p.id][1],true)
+     a.tick()
+     return
+    end
     if p then
      f.follow=false follow.caption:SetText("Follow")
      cx,cy,zoom=p.x,p.y,math.max(zoom,5)
@@ -474,62 +743,83 @@ local function refresh()
     GameTooltip:AddLine(e.title,1,.82,.4)
     for _,line in ipairs(e.details) do GameTooltip:AddLine(line,1,1,1,true) end
     if e.first then GameTooltip:AddLine("Click to center on this location",.3,.9,.8) end
+    if e.first and e.first.id then GameTooltip:AddLine("Shift-click to add a route stop") end
     GameTooltip:Show()
    end)
    b:SetScript("OnLeave",function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
   end
-  local e=entries[i+offset]
+  b:ClearAllPoints()
+  b:SetPoint("TOPLEFT",7,-top)
+  b:SetHeight(rowHeight)
+  b.sub:SetHeight(rowHeight-25)
+  b.sub:SetJustifyV("TOP")
+  b.sub:SetWordWrap(true)
+  top=top+rowHeight+3
   b.entry=e
+  local kind=tab=="Route" and "Destination" or e.first and e.first.kind
+  b.glyph:SetShown(kind~=nil and tab~="Quests")
+  if b.glyph:IsShown() then badge(b.glyph,kind) end
+  for j,t in ipairs({b.nameLine,b.sub}) do
+   t:ClearAllPoints()
+   t:SetPoint("TOPLEFT",b.glyph:IsShown() and 41 or 9,-5-19*(j-1))
+   t:SetWidth(b.glyph:IsShown() and 259 or 290)
+  end
   b.nameLine:SetText(e.title)
-  b.sub:SetText(e.details[1] or (e.done and "Ready to turn in" or e.first and "Show on map" or "No local NPC link"))
+  b.nameLine:SetTextColor(unpack(e.done and {1,.8,.37} or c.turquoise))
+  b.sub:SetText(table.concat(e.details,"\n"))
   b:Show()
  end
 end
 local tabs={}
 function f.refreshList(list)
  if a.searchNPC and f.lastSearch~=a.searchNPC then tab,offset="Search",0 end
+ f.tab=tab
  f.lastSearch=a.searchNPC
- for k,v in pairs(tabs) do v.caption:SetTextColor(unpack(k==tab and c.turquoise or c.sand)) end
+ for k,v in pairs(tabs) do
+  v.active=k==tab
+  a.paint(v.bg,v.active and {.31,.22,.09} or c.cedar)
+  v.caption:SetTextColor(unpack(v.active and {1,.84,.42} or c.sand))
+ end
  entries={}
  if tab=="Quests" then entries=f.quests or {}
  elseif tab=="Route" then
   for i,p in ipairs(a.db.queue) do
-   local x,y=a.projectCity(map,p.map,p.x,p.y)
-   entries[i]={title=i.."  "..p.name,details={x and ("%.1f, %.1f"):format(x*100,y*100) or "Other zone"},first=x and {x=x,y=y}}
+   local x,y=project(p.map,p.x,p.y)
+   entries[i]={title=i.."  "..p.name,details={x and ("%s   %.1f, %.1f"):format(zoneName(p.map),p.x*100,p.y*100) or "Other zone"},first=x and {x=x,y=y}}
   end
  else
   local used={}
   for _,p in ipairs(list) do
-   if not used[p.id] and (tab=="Local" or p.kind=="Search") then
+   if not used[p.id] and ((tab=="Local" and (p.map==(f.centerMap or map) or p.map==a.childCity[f.centerMap or map])) or (tab=="Search" and p.kind=="Search")) then
     used[p.id]=true
-    entries[#entries+1]={title=a.npcData[p.id][1],first=p,details={("%s    %.1f, %.1f"):format(p.kind,p.x*100,p.y*100)}}
+    entries[#entries+1]={title=a.npcData[p.id][1],first=p,details={("%s  •  %s  %.1f, %.1f"):format(p.kind,zoneName(p.map),p.u*100,p.v*100)}}
    end
   end
  end
  refresh()
 end
 for i,value in ipairs({"Quests","Local","Search","Route"}) do
- local b=button(0,62,value,function()
+ local b=button(0,75,value,function()
   tab,offset=value,0
   f.refreshList(items)
  end)
  tabs[value]=b
  b:SetParent(dock)
  b:ClearAllPoints()
- b:SetPoint("TOPLEFT",dock,"TOPLEFT",6+(i-1)*65,-6)
+ b:SetPoint("TOPLEFT",dock,"TOPLEFT",6+(i-1)*79,-6)
 end
 dock:EnableMouseWheel(true)
 dock:SetScript("OnMouseWheel",function(_,d) offset=offset-d refresh() end)
 local function layout()
  if not a.db then return end
  local width=f:GetWidth()
- local show=width>=820 and not a.db.collapseList
+ local show=width>=865 and not a.db.collapseList
  dock:SetShown(show)
- search:SetShown(width>=660)
+ search:SetShown(width>=690)
  board:ClearAllPoints()
  board:SetPoint("TOPLEFT",7,-77)
- board:SetPoint("BOTTOMRIGHT",show and -283 or -7,35)
- service.caption:SetText(a.db.hideServices and "Services off" or "Services")
+ board:SetPoint("BOTTOMRIGHT",show and -337 or -7,35)
+
  refresh()
 end
 f:SetScript("OnSizeChanged",layout)
@@ -539,16 +829,17 @@ local function bottom(x,width,label,fn)
  b:SetPoint("BOTTOMRIGHT",f,"BOTTOMRIGHT",x,4)
 end
 bottom(-28,62,"Panel",function()
- if f:GetWidth()<820 then f:SetWidth(math.min(950,UIParent:GetWidth())) a.db.collapseList=false
+ if f:GetWidth()<865 then f:SetWidth(math.min(950,UIParent:GetWidth())) a.db.collapseList=false
  else a.db.collapseList=not a.db.collapseList end
  layout()
 end)
-bottom(-95,32,"+",function() zoom=math.min(16,zoom*1.25) draw() end)
-bottom(-132,32,"-",function() zoom=math.max(1,zoom/1.25) draw() end)
+bottom(-95,32,"+",function() zoom=math.min(64,zoom*1.25) draw() end)
+bottom(-132,32,"-",function() zoom=math.max(fitWorld(),zoom/1.25) draw() end)
 
 f.sidebar=dock
-local dirty,elapsed=true,0
-f:SetScript("OnHide",function() search:ClearFocus() dx=nil f:StopMovingOrSizing() end)
+f.tabs=tabs
+local dirty,elapsed,dragTime=true,0,0
+f:SetScript("OnHide",function() menu:Hide() search:ClearFocus() a.surface(board,0,0,0,1,1) dx=nil f:StopMovingOrSizing() end)
 f:RegisterEvent("QUEST_LOG_UPDATE")
 f:RegisterEvent("MAP_EXPLORATION_UPDATED")
 f:SetScript("OnEvent",function(_,event)
@@ -556,8 +847,11 @@ f:SetScript("OnEvent",function(_,event)
  if event=="MAP_EXPLORATION_UPDATED" then f.reload=true end
 end)
 f:SetScript("OnUpdate",function(_,dt)
+ a.fillSurface()
  elapsed=elapsed+dt
- if dx then
+ dragTime=dragTime+dt
+ if dx and dragTime>=1/30 then
+  dragTime=0
   local x,y=cursor()
   cx,cy=cx+(dx-x)/w,cy+(dy-y)/h
   dx,dy=x,y
@@ -566,13 +860,21 @@ f:SetScript("OnUpdate",function(_,dt)
  end
  if elapsed<.1 then return end
  elapsed=0
+ readout()
  if IsInInstance() then f:Hide() return end
  local id=a.read(C_Map.GetBestMapForUnit,"player")
  if id and (id~=map or f.reload) then
   local l,files=art(id)
   if not l then f:Hide() return end
   if id~=map then a.testEvent("zoneChange") end
+  local old=map
+  local x,y,z=cx,cy,zoom
+  local keep=wide() and not f.follow and a.zoneRects[id] and (old==id or z<1 or x<0 or x>1 or y<0 or y>1)
   load(id,l,files)
+  if keep then
+   cx,cy=a.projectCity(id,old,x,y,true)
+   zoom=z*(a.zoneRects[id][2]-a.zoneRects[id][3])/(a.zoneRects[old][2]-a.zoneRects[old][3])
+  end
   f.reload,dirty=false,true
  end
  if f.follow and centerPlayer() then draw() end
@@ -588,6 +890,14 @@ function a.worldMap(toggle)
  if IsInInstance() then return false end
  local id=a.read(C_Map.GetBestMapForUnit,"player")
  if not a.number(id) then return false end
+ if not a.db.filters then
+  a.db.filters={}
+  for i,pair in ipairs(specs) do
+   if (i<=4 and a.db.hideQuestNPC) or (i>=5 and i<=12 and a.db.hideServices) then a.db.filters[pair[1]]=true end
+  end
+  a.db.hideQuestNPC,a.db.hideServices=nil,nil
+ end
+ a.db.hiddenSpawns=a.db.hiddenSpawns or {}
  if not f:IsShown() or id~=map then
   local l,files=art(id)
   if not l then return false end
@@ -595,7 +905,7 @@ function a.worldMap(toggle)
   if not f.full then window() end
  end
  a.win:Hide()
- questButton.caption:SetText(a.db.hideQuestNPC and "Q off" or "Quests")
+
  f:Show()
  layout()
  collect()

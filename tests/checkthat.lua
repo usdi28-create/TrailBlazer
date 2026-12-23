@@ -4,7 +4,7 @@ ns.LibDeflate=assert(loadfile(path.."Libs/LibDeflate/LibDeflate.lua"))()
 for _,key in ipairs({'Json','Codec','Plan','Pattern','Entries','RunEvents','Facts','Evidence','Run','App'}) do
  assert(loadfile(path.."Model/"..key..".lua"))('CheckThat',ns)
 end
-local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 19 field suite",
+local plan={kind="plan",ct=1,needs=5,addon="TrailBlazer",title="TrailBlazer Alpha 20 field suite",
  preamble="Choose one section. Use your regular UI. Pause competing locators. Wait for checks before Pass. Skip unavailable or unsafe actions.",
  logs={facts={global="CheckThatDB",path="global.facts",format="strings",cap=300}},sections={}}
 local section,st
@@ -161,13 +161,13 @@ step("keepnpc","Keep directions","Close the window with X while away from the de
 out("open",0) out("queued",1) snap("arrow","off","ne")
 
 group("quest","Quest NPCs and Questie")
-step("targetnpc","Compare a creature quest","Open /tb map with an incomplete kill quest in this zone. Enable Quests, clear search and reset zoom. Skip if no direct NPC is mapped.","Verify a target icon for the right creature. Compare with Questie if enabled.")
+step("targetnpc","Compare a creature quest","Open /tb map with an incomplete kill quest in this zone. Enable Objectives in Filters, clear search and reset zoom. Skip if no direct NPC is mapped.","Verify a target icon for the right creature. Compare with Questie if enabled.")
 out("targets",1,"ge") capture("markers")
-step("hidequest","Hide quest markers","Click Quests to hide the markers.","Only TrailBlazer quest pins disappear. Questie remains unchanged.")
-event("questsOff") out("quests",0) out("targets",0) out("returns",0)
-step("showquest","Restore quest markers","Click Q off to restore the markers.","The NPC markers return.")
-event("questsOn") out("quests",1) out("targets",1,"ge")
-step("turnnpc","Verify the turn-in","Finish a mapped quest. Open /tb map in the turn-in zone before handing it in.","Hover the envelope to verify the correct NPC. Confirm the completed quest no longer shows its own targets.")
+step("hidequest","Hide quest markers","In Filters turn off Objectives, Item drops, Quest starts and Turn-ins.","Only TrailBlazer quest pins disappear. Questie remains unchanged.")
+event("filterObjective","0") out("quests",0) out("targets",0) out("returns",0)
+step("showquest","Restore quest markers","Turn on all four quest categories in Filters.","The NPC markers return.")
+event("filterObjective") out("quests",1) out("targets",1,"ge")
+step("turnnpc","Verify the turn-in","Finish a mapped quest. Open /tb map in the turn-in zone before handing it in.","Hover the turn-in icon to verify the correct NPC. Confirm the completed quest no longer shows its own targets.")
 out("returns",1,"ge") capture("markers")
 step("questcompat","Check Questie","With Questie loaded, check its tracker and options. Open /tb map and compare a shared quest. Skip if Questie is disabled.","Both addons respond normally. Record any mismatched NPCs in a note.")
 out("questie",1) out("open",1) capture("markers")
@@ -187,7 +187,7 @@ step("newzone","Cross a zone boundary","Walk to a neighboring outdoor zone with 
 event("zoneChange") out("open",1) out("tiles",0,"gt") capture("viewport","load")
 
 group("terrain","Terrain • Mulgore and Thunder Bluff")
-step("terrainview","Native terrain","In Mulgore open the map, click Reset and select terrain if parchment is displayed. Turn services on.","Roads and buildings are visible. Zoom into Thunder Bluff and check that bridges match your minimap.")
+step("terrainview","Native terrain","In Mulgore open the map, click Reset and select terrain if parchment is displayed. Enable Vendors and Trainers in Filters.","Roads and buildings are visible. Zoom into Thunder Bluff and check that bridges match your minimap.")
 out("terrain",1) out("services",1,"ge") capture("viewport")
 step("citypin","City inside the zone","In Mulgore reset zoom and search for 2995. Click Tal in the Search tab if the panel is open.","Tal appears inside Thunder Bluff on the Mulgore map. Check the tower against the terrain.")
 out("terrain",1) out("search",1,"ge")
@@ -195,6 +195,17 @@ step("papercheck","Compare parchment","Switch from Terrain to Paper while lookin
 out("terrain",0) out("search",1,"ge")
 step("restoreterrain","Restore terrain","Switch back to Terrain and press My position.","Terrain returns and the player is in view. Check alignment against the minimap.")
 out("terrain",1) capture("viewport")
+group("explore","World browsing and filters")
+step("farview","Both continents","Outside, open the map and click World. Allow the tiles to load.","Both continents appear. Check player position and zoom into another zone.")
+event("worldView") out("terrain",1) out("open",1)
+step("across","Cross a border","Click Reset in Mulgore. Drag the map left until the view moves into the Barrens.","Terrain continues beyond the zone boundary. Check cursor coordinates and local pins.")
+event("panZone") out("terrain",1)
+step("hidespawn","Hide one pin","Right-click an NPC marker.","Only that spawn disappears. Check a second marker of the same type.")
+event("hideSpawn")
+step("restorepins","Restore pins","In Filters click Restore hidden. This restores all individually hidden spawns.","Previously hidden spawns appear again if enabled. Zoom in to separate overlapping markers.")
+event("restoreSpawns")
+step("gamelog","Default quest log","Open Quests and click Open quest log.","The game quest interface takes over. Check your normal quest addon buttons and formatting.")
+event("nativeLog") out("open",0)
 local errs=ns.Plan.Validate(plan)
 assert(#errs==0,table.concat(errs,'\n'))
 local data=assert(ns.Codec.Encode(plan))
@@ -303,13 +314,13 @@ local function save(name,value)
  f:close()
 end
 save("Suite",data)
-plan.title="TrailBlazer Alpha 19 Ragefire core"
+plan.title="TrailBlazer Alpha 20 Ragefire core"
 plan.sections={core}
 local short=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0 and #ns.Plan.Steps(assert(ns.App.ImportPlan(short)),"forever-camelot")==8)
 save("Ragefire",short)
 
-plan.title="TrailBlazer Alpha 19 Quick • outdoor map"
+plan.title="TrailBlazer Alpha 20 Quick • outdoor map"
 plan.sections={quick}
 local quickData=assert(ns.Codec.Encode(plan))
 assert(#ns.Plan.Validate(plan)==0)

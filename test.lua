@@ -1140,3 +1140,53 @@ do
  end
  print("Verified terrain coverage, service and Questie pins, item drops, city projection and paper toggle",zones)
 end
+
+do
+ local panel=a.outside
+ local function click(b,key) b.scripts.OnClick(b,key or "LeftButton") end
+ click(panel.world)
+ assert(panel.zoom<.2 and panel.surfaceCount>1600)
+ for j=1,50 do a.fillSurface() end
+ local matches={}
+ for i=1,panel.count do
+  local p=panel.pins[i].data
+  matches[a.zoneRects[p.map][1]]=true
+ end
+ assert(matches.Kalimdor and matches.Azeroth)
+ click(panel.filterButton)
+ assert(panel.filters.visible)
+ click(panel.filters.choices.Search)
+ assert(a.db.filters.Search)
+ for i=1,panel.count do assert(panel.pins[i].data.kind~="Search") end
+ click(panel.filters.choices.Search)
+ cmd("find 2995")
+ local hidden=panel.pins[1].data.spawn
+ click(panel.pins[1],"RightButton")
+ assert(a.db.hiddenSpawns[hidden] and not a.db.queue[1])
+ click(panel.filters.restore)
+ assert(panel.pins[1].data.spawn==hidden)
+ click(panel.filters.choices.Trainer)
+ cmd("") cmd("map")
+ assert(a.db.filters.Trainer)
+ for i=1,panel.count do assert(panel.pins[i].data.kind~="Trainer") end
+ local owner={}
+ function owner:HandleUserActionOpenQuestLog() self.called=true end
+ WorldMapFrame=owner
+ click(panel.tabs.Quests)
+ click(panel.nativeLog)
+ assert(owner.called and not panel.visible)
+ WorldMapFrame=nil
+ cmd("map")
+ local b=panel.board
+ local mx,my=395,250
+ function GetCursorPosition() return mx,my end
+ b.scripts.OnDragStart()
+ mx=-530
+ panel.scripts.OnUpdate(panel,.05)
+ b.scripts.OnDragStop()
+ assert(panel.cx>1 and panel.surfaceCount>0)
+ local x,y=a.projectCity(1412,1429,.25,.65,true)
+ local u,v=a.projectCity(1429,1412,x,y,true)
+ assert(math.abs(u-.25)<.0001 and math.abs(v-.65)<.0001)
+ print("Passed world overview, continent pins, remote projection, border pan, native quest log and marker filters")
+end
